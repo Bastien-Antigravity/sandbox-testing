@@ -134,6 +134,56 @@ def run_mcp_sse_scenario():
     print("  ├─ setup_ide.py: port 8090 verified")
     print("  └─ ✅ STAGE 5 PASSED: 100% Port Parity (8090) verified across deployment definitions.")
 
+    # STAGE 6: Streamable-HTTP Bounded Queue & History Truncation Audit
+    print("\n[STAGE 6] Testing Streamable-HTTP Bounded Queue & History Truncation...")
+
+    @mcp.tool()
+    def large_echo_test(size: int = 2000) -> str:
+        """Large payload test tool for Phase 1 bounded queue/history audit."""
+        return "Z" * size
+
+    init6_res = client.post(
+        "/sse",
+        json={
+            "jsonrpc": "2.0",
+            "id": 100,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2024-11-05",
+                "clientInfo": {"name": "TestIDE", "version": "1.0.0"}
+            }
+        }
+    )
+    assert init6_res.status_code == 200, f"Expected 200 OK on stage 6 init, got {init6_res.status_code}"
+    sid6 = init6_res.headers.get("Mcp-Session-Id") or init6_res.headers.get("mcp-session-id")
+    assert sid6 in mcp._sse_sessions
+
+    for call_idx in range(10):
+        call_res = client.post(
+            "/sse",
+            headers={"Mcp-Session-Id": sid6},
+            json={
+                "jsonrpc": "2.0",
+                "id": 200 + call_idx,
+                "method": "tools/call",
+                "params": {"name": "large_echo_test", "arguments": {"size": 2000}}
+            }
+        )
+        assert call_res.status_code == 200, f"Expected 200 OK on stage 6 call {call_idx}, got {call_res.status_code}"
+        call_body = call_res.json()
+        payload_text = call_body["result"]["content"][0]["text"]
+        assert len(payload_text) == 2000, f"Expected full 2000-char payload, got {len(payload_text)}"
+
+    assert mcp._sse_sessions[sid6].qsize() == 0, (
+        f"Expected 0 queued events on non-streaming Streamable HTTP session, got {mcp._sse_sessions[sid6].qsize()}"
+    )
+    last_hist_res = mcp._history[-1]["result"]
+    assert isinstance(last_hist_res, str) and len(last_hist_res) < 600, (
+        f"Expected truncated _history result < 600 chars, got {len(str(last_hist_res))}"
+    )
+    client.delete("/sse", headers={"Mcp-Session-Id": sid6})
+    print("  └─ ✅ STAGE 6 PASSED: Streamable-HTTP queue remained empty & _history was truncated.")
+
     print("\n" + "=" * 70)
     print("✨ ALL RAG MCP SSE PROTOCOL & PORT PARITY TESTS PASSED PERFECTLY!")
     print("=" * 70)

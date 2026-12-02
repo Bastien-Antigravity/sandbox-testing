@@ -26,7 +26,8 @@ from pathlib import Path as pathPath
 from shutil import rmtree as shutilRmtree
 from sys import path as sysPath, exit as sysExit
 from tempfile import mkdtemp as tempfileMkdtemp
-from unittest.mock import MagicMock as mockMagicMock
+from threading import get_ident as threadingGetIdent
+from unittest.mock import AsyncMock as mockAsyncMock, MagicMock as mockMagicMock, patch as mockPatch
 from uuid import uuid4 as uuidUuid4
 
 # Resolve paths to ecosystem dependencies
@@ -50,6 +51,7 @@ from src.agents.orchestrator import OrchestratorAgent
 from src.agents.developer import DeveloperAgent
 from src.agents.qa import QAAgent
 from src.agents.docindexer import DocIndexerAgent
+from src.agents.autorepair import AutoRepairCoordinator, validate_proposed_diff
 
 # -----------------------------------------------------------------------------------------------
 
@@ -240,11 +242,74 @@ def run_scenario_tests() -> bool:
 
         r_purge, s_purge = asyncioRun(test_unmerge_and_purge())
         print(f"  ├─ Root Protection Guard: {r_purge}")
-        print(f"  ├─ Satellite Purge Result: {s_purge}")
+        print("  ├─ Satellite Purge Result: {}".format(s_purge) if False else f"  ├─ Satellite Purge Result: {s_purge}")
         print("  ✅ STAGE 6 Passed: Unmerging verified with root brain protection and zero residual state.")
 
+        # ---------------------------------------------------------------------------------------
+        # STAGE 7: AutoRepair Patch Guardrails & Non-Blocking DB Persistence Audit
+        # ---------------------------------------------------------------------------------------
+        print("\n[STAGE 7] Auditing AutoRepair Patch Guardrails & Off-Loop DB Persistence...")
+        svc_root = sandbox_temp_dir / "guarded-svc"
+        (svc_root / "app").mkdir(parents=True, exist_ok=True)
+        (svc_root / "app" / "handler.py").write_text("def handle(): return 1\n", encoding="utf-8")
+
+        for protected_rel in (
+            "guarded-svc/go.mod",
+            "guarded-svc/Cargo.toml",
+            "guarded-svc/Makefile",
+            "guarded-svc/AGENTS.md",
+            "guarded-svc/standalone.yaml",
+            "guarded-svc/.github/workflows/ci.yml",
+        ):
+            blocked_diff = (
+                f"--- a/{protected_rel}\n"
+                f"+++ b/{protected_rel}\n"
+                "@@ -1,1 +1,1 @@\n"
+                "-old\n"
+                "+new\n"
+            )
+            ok_diff, reason, _ = validate_proposed_diff(blocked_diff, sandbox_temp_dir, svc_root)
+            assert not ok_diff, f"Protected path {protected_rel} should have been rejected!"
+            print(f"  ├─ Blocked protected target: {protected_rel} ({reason})")
+
+        async def test_autorepair_async_db():
+            cfg = mockMagicMock()
+            cfg.data = {
+                "capabilities": {
+                    "squad_agent": {"target_brain_id": root_brain_id, "autorepair": {"enabled": True}},
+                    "nats": {"subject_prefix": "bastien-antigravity"},
+                }
+            }
+            coord = AutoRepairCoordinator(
+                config=cfg,
+                logger=safe_log,
+                pg_pool=mockMagicMock(),
+                event_bus=mockMagicMock(),
+                notif_client=mockAsyncMock(),
+            )
+            main_tid = threadingGetIdent()
+            upsert_tids = []
+
+            def fake_upsert(pool, logger, rec):
+                upsert_tids.append(threadingGetIdent())
+
+            with mockPatch("src.agents.autorepair.upsert_fleet_incident", side_effect=fake_upsert):
+                await coord._remember_incident_async({
+                    "incident_id": "inc-stage7-1",
+                    "brain_id": root_brain_id,
+                    "service_name": "guarded-svc",
+                    "tier": 4,
+                    "status": "AWAITING_APPROVAL",
+                })
+            assert len(upsert_tids) == 1 and upsert_tids[0] != main_tid, (
+                f"Expected upsert_fleet_incident off event loop ({main_tid}), ran on {upsert_tids}"
+            )
+
+        asyncioRun(test_autorepair_async_db())
+        print("  ✅ STAGE 7 Passed: AutoRepair guardrails and worker-thread DB persistence verified.")
+
         print("\n" + "=" * 78)
-        print("🎉 SCENARIO FEAT-022: ALL 6 STAGES COMPLETED SUCCESSFULLY (100% PASS)")
+        print("🎉 SCENARIO FEAT-022: ALL 7 STAGES COMPLETED SUCCESSFULLY (100% PASS)")
         print("=" * 78 + "\n")
         return True
 
