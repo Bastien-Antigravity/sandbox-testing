@@ -1,13 +1,66 @@
-# [FLEET-ARCHITECT] Continuous Integration
-# Sync-ID: 2026-05-11-GLOBAL-001
+# [FLEET-ARCHITECT] Continuous Integration & Cross-Repo E2E Verification
+# Sync-ID: 2026-12-03-SANDBOX-001
 name: Fleet CI
 on:
   push:
     branches: [ develop, main ]
   pull_request:
     branches: [ develop, main ]
+  repository_dispatch:
+    types: [ fleet-event ]
+  workflow_dispatch:
+
+concurrency:
+  group: sandbox-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   fleet-ci:
     uses: Bastien-Antigravity/fleet-operation-brain/.github/workflows/master-ci.yml@develop
     secrets: inherit
+
+  live-fleet-scenarios:
+    name: Cross-Repo Fleet Scenarios
+    needs: fleet-ci
+    if: ${{ github.event_name == 'repository_dispatch' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    env:
+      GOPRIVATE: 'github.com/Bastien-Antigravity/*'
+      SANDBOX_LIVE_FLEET: 'false'
+    steps:
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+          cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Checkout Multi-Repo Fleet Workspace (develop)
+        env:
+          GH_TOKEN: ${{ secrets.FLEET_ACCESS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p workspace && cd workspace
+          for repo in docker-deployment sandbox-testing microservice-toolbox safe-socket distributed-config flexible-logger universal-logger notif-server config-server tele-remote watchdog-agent web-interface; do
+            echo "Cloning $repo..."
+            git clone --depth 1 -b develop "https://x-access-token:${GH_TOKEN}@github.com/Bastien-Antigravity/${repo}.git" "$repo"
+          done
+          mkdir -p obsidian-brain
+          git clone --depth 1 -b develop "https://x-access-token:${GH_TOKEN}@github.com/Bastien-Antigravity/squad-agent-brain.git" obsidian-brain/08-Squad-Agent
+          git clone --depth 1 -b develop "https://x-access-token:${GH_TOKEN}@github.com/Bastien-Antigravity/obsidian-rag-mcp.git" obsidian-brain/09-RAG-Engine
+          ln -s docker-deployment/modes/local/config/native.yaml standalone.yaml
+          go work init ./config-server ./distributed-config ./flexible-logger ./microservice-toolbox ./notif-server ./sandbox-testing/02-Scenarios/go ./sandbox-testing/04-Mock-Provider ./safe-socket ./tele-remote ./universal-logger ./watchdog-agent ./web-interface
+
+      - name: Run Cross-Repo Go Parity Scenarios
+        run: |
+          cd workspace/sandbox-testing/02-Scenarios/go
+          go test -v -run "TestScenario_PolyglotToolingParity|TestScenario_DynamicPortShiftingAndZeroHardcodedFallbacks|TestCrossRepoOpenMFELifecycleParity"
+
+      - name: Run Cross-Repo Python Scaffolding Scenario
+        run: |
+          python -m pip install --upgrade pip pytest pyyaml
+          cd workspace/sandbox-testing
+          pytest -v 02-Scenarios/python/scaffolding_scenario_test.py

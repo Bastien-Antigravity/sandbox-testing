@@ -38,7 +38,7 @@ import (
 	"github.com/Bastien-Antigravity/microservice-toolbox/go/pkg/conn_manager"
 	safesocket "github.com/Bastien-Antigravity/safe-socket"
 	"github.com/Bastien-Antigravity/safe-socket/src/transports"
-	watchdog_server "github.com/Bastien-Antigravity/watchdog-agent/src/server"
+	watchdog_core "github.com/Bastien-Antigravity/watchdog-agent/src/core"
 	"github.com/Bastien-Antigravity/watchdog-agent/src/supervisor"
 	"github.com/stretchr/testify/require"
 )
@@ -202,7 +202,7 @@ func TestPhase2Hardening(t *testing.T) {
 			MaxBackoff:   120 * time.Millisecond,
 		}
 		supervisor.Services = []*supervisor.Service{svc}
-		ctrl := watchdog_server.NewController("", "")
+		ctrl := watchdog_core.NewController("", "")
 		ctx := context.Background()
 
 		var wg sync.WaitGroup
