@@ -3,18 +3,18 @@ module github.com/Bastien-Antigravity/testing-sandbox/private-scenarios
 go 1.25.8
 
 require (
-	github.com/Bastien-Antigravity/distributed-config v0.0.2-0.20261207004630-c3706f8d0c27
-	github.com/Bastien-Antigravity/flexible-logger v0.0.2-0.20261207005418-a769b5a66228
-	github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261207005443-a54b653f8d37
-	github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261207005504-6fdea78608d4
-	github.com/Bastien-Antigravity/web-interface v0.0.2-0.20261207005717-9d987de2cbe0
+	github.com/Bastien-Antigravity/distributed-config v0.0.2-0.20261207143533-457847d26983
+	github.com/Bastien-Antigravity/flexible-logger v0.0.2-0.20261207143551-771c1c078c79
+	github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261207143619-ae2224320b18
+	github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261207143647-dee060bc52b1
+	github.com/Bastien-Antigravity/web-interface v0.0.2-0.20261207143851-5e000ba1aec5
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/stretchr/testify v1.11.1
 )
 
 require (
 	capnproto.org/go/capnp/v3 v3.1.0-alpha.2 // indirect
-	github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261207004607-e1b3aa24007c // indirect
+	github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261207143113-01b0b0980b2d // indirect
 	github.com/colega/zeropool v0.0.0-20230505084239-6fb4a4f75381 // indirect
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
 	github.com/edsrzf/mmap-go v1.2.0 // indirect

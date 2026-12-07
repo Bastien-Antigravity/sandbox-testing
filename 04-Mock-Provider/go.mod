@@ -3,7 +3,7 @@ module github.com/Bastien-Antigravity/sandbox-testing/04-Mock-Provider
 go 1.25.4
 
 require (
-	github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261207005443-a54b653f8d37
+	github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261207143619-ae2224320b18
 	github.com/gorilla/websocket v1.5.3
 	github.com/nats-io/nats.go v1.52.0
 )
