@@ -5,8 +5,6 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,39 +16,11 @@ import (
 	"github.com/Bastien-Antigravity/distributed-config/src/secret"
 	distconf_utils "github.com/Bastien-Antigravity/distributed-config/src/utils"
 	toolbox_config "github.com/Bastien-Antigravity/microservice-toolbox/go/pkg/config"
-	unilog_interfaces "github.com/Bastien-Antigravity/universal-logger/src/interfaces"
-	web_router "github.com/Bastien-Antigravity/web-interface/src/router"
-	"github.com/alexedwards/scs/v2"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 )
-
-type scenarioMockLogger struct{}
-
-func (m *scenarioMockLogger) Debug(format string, args ...any)                                  {}
-func (m *scenarioMockLogger) Info(format string, args ...any)                                   {}
-func (m *scenarioMockLogger) Warning(format string, args ...any)                                {}
-func (m *scenarioMockLogger) Error(format string, args ...any)                                  {}
-func (m *scenarioMockLogger) Critical(format string, args ...any)                               {}
-func (m *scenarioMockLogger) Stream(format string, args ...any)                                 {}
-func (m *scenarioMockLogger) Logon(format string, args ...any)                                  {}
-func (m *scenarioMockLogger) Logout(format string, args ...any)                                 {}
-func (m *scenarioMockLogger) Trade(format string, args ...any)                                  {}
-func (m *scenarioMockLogger) Schedule(format string, args ...any)                               {}
-func (m *scenarioMockLogger) Report(format string, args ...any)                                 {}
-func (m *scenarioMockLogger) GetNotifQueue() <-chan *unilog_interfaces.NotifMessage             { return nil }
-func (m *scenarioMockLogger) SetLocalNotifQueue(notifChan chan *unilog_interfaces.NotifMessage) {}
-func (m *scenarioMockLogger) Log(level unilog_interfaces.Level, format string, args ...any)     {}
-func (m *scenarioMockLogger) SetLevel(level unilog_interfaces.Level)                            {}
-func (m *scenarioMockLogger) GetLevel() unilog_interfaces.Level                                 { return unilog_interfaces.LevelInfo }
-func (m *scenarioMockLogger) SetCallerSkip(skip int)                                            {}
-func (m *scenarioMockLogger) LogWithCaller(level unilog_interfaces.Level, msg, file, line, function, module string) {
-}
-func (m *scenarioMockLogger) SetMetadata(metadata map[string]string) {}
-func (m *scenarioMockLogger) AddMetadata(key, value string)          {}
-func (m *scenarioMockLogger) GetMetadata() map[string]string         { return nil }
-func (m *scenarioMockLogger) Close()                                 {}
 
 // generateTestKeyPair creates an in-memory RSA key pair encoded as PEM strings.
 func generateTestKeyPair(t *testing.T) (pubPEM string, privPEM string) {
@@ -130,7 +100,7 @@ capabilities:
 		// Service A with Key A: Can decrypt Secret A, but fails on Secret B
 		os.Setenv("BASTIEN_PRIVATE_KEY", privA)
 
-		acA := &toolbox_config.AppConfig{}
+		acA := &toolbox_config.AppConfig{Config: distconf.New("standalone")}
 		decryptedA, err := acA.DecryptSecret(encA)
 		assert.NoError(t, err)
 		assert.Equal(t, secretA, decryptedA, "Service A must successfully decrypt its own secret")
@@ -141,7 +111,7 @@ capabilities:
 		// Service B with Key B: Can decrypt Secret B, but fails on Secret A
 		os.Setenv("BASTIEN_PRIVATE_KEY", privB)
 
-		acB := &toolbox_config.AppConfig{}
+		acB := &toolbox_config.AppConfig{Config: distconf.New("standalone")}
 		decryptedB, err := acB.DecryptSecret(encB)
 		assert.NoError(t, err)
 		assert.Equal(t, secretB, decryptedB, "Service B must successfully decrypt its own secret")
@@ -200,20 +170,5 @@ local:
 		// 3. Verify local section is NOT in capabilities (so it is never broadcast to config-server)
 		_, inCaps := ac.Config.Capabilities["local"]
 		assert.False(t, inCaps, "Local configuration must never be exposed inside capabilities")
-	})
-
-	t.Run("WebInterface_ZeroKnowledgeRemoval", func(t *testing.T) {
-		// Verify that web-interface router rejects /api/v1/toolbox/decrypt with HTTP 404
-		mux := http.NewServeMux()
-		logger := &scenarioMockLogger{}
-		sessionManager := scs.New()
-
-		web_router.RegisterDynamicRoutes(mux, logger, nil, sessionManager)
-
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/toolbox/decrypt", nil)
-		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, req)
-
-		assert.Equal(t, http.StatusNotFound, rec.Code, "Web interface must return 404 for /api/v1/toolbox/decrypt")
 	})
 }

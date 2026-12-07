@@ -52,12 +52,14 @@ jobs:
           git clone --depth 1 -b develop "https://x-access-token:${GH_TOKEN}@github.com/Bastien-Antigravity/squad-agent-brain.git" obsidian-brain/08-Squad-Agent
           git clone --depth 1 -b develop "https://x-access-token:${GH_TOKEN}@github.com/Bastien-Antigravity/obsidian-rag-mcp.git" obsidian-brain/09-RAG-Engine
           ln -s docker-deployment/modes/local/config/native.yaml standalone.yaml
-          go work init ./config-server ./distributed-config ./flexible-logger ./microservice-toolbox ./notif-server ./sandbox-testing/02-Scenarios/go ./sandbox-testing/04-Mock-Provider ./safe-socket ./tele-remote ./universal-logger ./watchdog-agent ./web-interface
+          go work init ./config-server ./distributed-config ./flexible-logger ./microservice-toolbox ./notif-server ./sandbox-testing/02-Scenarios/go ./sandbox-testing/02-Scenarios/private-go ./sandbox-testing/04-Mock-Provider ./safe-socket ./tele-remote ./universal-logger ./watchdog-agent ./web-interface
 
       - name: Run Cross-Repo Go Parity Scenarios
         run: |
           cd workspace/sandbox-testing/02-Scenarios/go
-          go test -v -run "TestScenario_PolyglotToolingParity|TestScenario_DynamicPortShiftingAndZeroHardcodedFallbacks|TestCrossRepoOpenMFELifecycleParity"
+          go test -v -run "TestScenario_PolyglotToolingParity|TestScenario_DynamicPortShiftingAndZeroHardcodedFallbacks|TestCrossRepoOpenMFELifecycleParity|TestPhase5HybridSecurity|TestPhase1Hardening"
+          cd ../private-go
+          go test -v -run "TestPhase5WebInterfaceSecurity|TestVolatileSecretCipherParity|TestPhase1WebInterfaceReverseProxyHardening"
 
       - name: Run Cross-Repo Python Scaffolding Scenario
         run: |

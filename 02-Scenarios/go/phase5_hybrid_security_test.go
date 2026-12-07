@@ -22,21 +22,15 @@ package scenarios
 import (
 	"bytes"
 	"context"
-	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
-	"crypto/sha256"
-	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"encoding/base64"
-	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"math/big"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/exec"
@@ -52,14 +46,8 @@ import (
 	dsecret "github.com/Bastien-Antigravity/distributed-config/src/secret"
 	toolbox_config "github.com/Bastien-Antigravity/microservice-toolbox/go/pkg/config"
 	safesocket "github.com/Bastien-Antigravity/safe-socket"
-	unilog_interfaces "github.com/Bastien-Antigravity/universal-logger/src/interfaces"
 	"github.com/Bastien-Antigravity/watchdog-agent/src/shipper"
-	web_auth "github.com/Bastien-Antigravity/web-interface/src/auth"
-	web_mfe "github.com/Bastien-Antigravity/web-interface/src/mfe"
-	web_pg "github.com/Bastien-Antigravity/web-interface/src/postgres_browser"
-	web_server "github.com/Bastien-Antigravity/web-interface/src/server"
 
-	"github.com/alexedwards/scs/v2"
 	"github.com/nats-io/nats.go"
 	"gopkg.in/yaml.v3"
 )
@@ -139,6 +127,43 @@ func (ca *phase5TestCA) issueLeaf(t *testing.T, dir, slug string, serial int64) 
 	return certPath, keyPath
 }
 
+func (ca *phase5TestCA) issueLeafWithWindow(t *testing.T, dir, slug string, serial int64, notBefore, notAfter time.Time) (string, string) {
+	t.Helper()
+	leafKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("generate leaf key for %s: %v", slug, err)
+	}
+	spiffeURI, _ := url.Parse("spiffe://bastien-antigravity/ns/obsidian-brain/sa/" + slug + "/node/node-b")
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(serial),
+		Subject: pkix.Name{
+			CommonName:   slug,
+			Organization: []string{"Bastien-Antigravity"},
+		},
+		NotBefore:             notBefore,
+		NotAfter:              notAfter,
+		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
+		BasicConstraintsValid: true,
+		IPAddresses:           []net.IP{net.ParseIP("127.0.0.1"), net.ParseIP("127.0.0.2")},
+		DNSNames:              []string{"localhost", slug, strings.ReplaceAll(slug, "-", "_")},
+		URIs:                  []*url.URL{spiffeURI},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, ca.cert, &leafKey.PublicKey, ca.key)
+	if err != nil {
+		t.Fatalf("sign leaf cert for %s: %v", slug, err)
+	}
+	certPath := filepath.Join(dir, fmt.Sprintf("%s-%d.crt", slug, serial))
+	keyPath := filepath.Join(dir, fmt.Sprintf("%s-%d.key", slug, serial))
+	if err := os.WriteFile(certPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o644); err != nil {
+		t.Fatalf("write leaf cert %s: %v", certPath, err)
+	}
+	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(leafKey)}), 0o600); err != nil {
+		t.Fatalf("write leaf key %s: %v", keyPath, err)
+	}
+	return certPath, keyPath
+}
+
 func allocateFreeTCPPort(t *testing.T) int {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -167,36 +192,6 @@ func (b *phase5SyncBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.buf.String()
-}
-
-type phase5NoopLogger struct {
-	unilog_interfaces.Logger
-}
-
-func (l *phase5NoopLogger) Debug(format string, args ...any)    {}
-func (l *phase5NoopLogger) Info(format string, args ...any)     {}
-func (l *phase5NoopLogger) Warning(format string, args ...any)  {}
-func (l *phase5NoopLogger) Error(format string, args ...any)    {}
-func (l *phase5NoopLogger) Critical(format string, args ...any) {}
-func (l *phase5NoopLogger) Close()                              {}
-
-type phase5RoundTripFunc func(*http.Request) (*http.Response, error)
-
-func (f phase5RoundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
-	return f(r)
-}
-
-func signPhase5JWT(t *testing.T, priv *rsa.PrivateKey, kid string, claims map[string]interface{}) string {
-	t.Helper()
-	hdrBytes, _ := json.Marshal(map[string]string{"alg": "RS256", "typ": "JWT", "kid": kid})
-	claimsBytes, _ := json.Marshal(claims)
-	signingInput := base64.RawURLEncoding.EncodeToString(hdrBytes) + "." + base64.RawURLEncoding.EncodeToString(claimsBytes)
-	digest := sha256.Sum256([]byte(signingInput))
-	sig, err := rsa.SignPKCS1v15(rand.Reader, priv, crypto.SHA256, digest[:])
-	if err != nil {
-		t.Fatalf("sign RS256 JWT: %v", err)
-	}
-	return signingInput + "." + base64.RawURLEncoding.EncodeToString(sig)
 }
 
 // -----------------------------------------------------------------------------
@@ -650,229 +645,8 @@ NodeBundleBuilder().build_bundle(
 		}
 	})
 
-	// 4. HTTP M2M Auth + OpenMFE SSRF allowlist enforcement
-	t.Run("HTTP_M2M_Auth_And_OpenMFE_SSRF_Allowlist_Enforcement", func(t *testing.T) {
-		appCfg := &toolbox_config.AppConfig{
-			Config: &distributed_config.Config{
-				Config: &dcore.Config{
-					Capabilities: map[string]interface{}{
-						"rag_engine": map[string]interface{}{"ip": "100.64.0.25", "port": "8090"},
-					},
-				},
-			},
-			Local: map[string]interface{}{
-				"web_interface": map[string]interface{}{
-					"m2m_token": "fleet-m2m-secret-token",
-				},
-			},
-		}
-
-		noopLog := &phase5NoopLogger{}
-		reg := web_mfe.NewRegistry(filepath.Join(t.TempDir(), "mfe.json"), noopLog)
-		reg.SetAppConfig(appCfg)
-		reg.SetAllowedPublicHost("100.64.0.25")
-		reg.SetStrictMFEAllowlist(true)
-
-		sessMgr := scs.New()
-		handler := web_server.BuildMainHTTPHandler(appCfg, noopLog, reg, sessMgr)
-
-		validBody := `{"name":"rag-remote","tag":"rag-remote-mfe","url":"http://100.64.0.25:8090/mfe.js"}`
-		ssrfBody := `{"name":"ssrf-probe","tag":"ssrf-probe-mfe","url":"http://169.254.169.254/latest/meta-data"}`
-		evilBody := `{"name":"evil-host","tag":"evil-host-mfe","url":"https://evil.attacker.io/mfe.js"}`
-
-		// 4a. Unauthenticated non-loopback caller -> 401 on GET /api/v1/contracts and 401/403 on POST /api/v1/register
-		reqUnauthGet := httptest.NewRequest(http.MethodGet, "/api/v1/contracts", nil)
-		reqUnauthGet.RemoteAddr = "100.64.0.25:44555"
-		recUnauthGet := httptest.NewRecorder()
-		handler.ServeHTTP(recUnauthGet, reqUnauthGet)
-		if recUnauthGet.Code != http.StatusUnauthorized {
-			t.Fatalf("expected 401 for unauthenticated remote GET /api/v1/contracts, got %d", recUnauthGet.Code)
-		}
-
-		reqUnauth := httptest.NewRequest(http.MethodPost, "/api/v1/register", strings.NewReader(validBody))
-		reqUnauth.RemoteAddr = "100.64.0.25:44556"
-		recUnauth := httptest.NewRecorder()
-		handler.ServeHTTP(recUnauth, reqUnauth)
-		if recUnauth.Code != http.StatusUnauthorized && recUnauth.Code != http.StatusForbidden {
-			t.Fatalf("expected 401/403 for unauthenticated remote POST /api/v1/register, got %d", recUnauth.Code)
-		}
-
-		// 4b. Authenticated Bearer caller with allowlisted Machine B URL -> 200
-		reqOK := httptest.NewRequest(http.MethodPost, "/api/v1/register", strings.NewReader(validBody))
-		reqOK.RemoteAddr = "100.64.0.25:44556"
-		reqOK.Header.Set("Authorization", "Bearer fleet-m2m-secret-token")
-		recOK := httptest.NewRecorder()
-		handler.ServeHTTP(recOK, reqOK)
-		if recOK.Code != http.StatusOK && recOK.Code != http.StatusCreated {
-			t.Fatalf("expected 200/201 for allowlisted Machine B registration, got %d: %s", recOK.Code, recOK.Body.String())
-		}
-
-		// 4c. Verified mTLS client cert also authorizes M2M caller, but SSRF metadata & external hosts are blocked
-		for _, payload := range []string{ssrfBody, evilBody} {
-			reqSSRF := httptest.NewRequest(http.MethodPost, "/api/v1/register", strings.NewReader(payload))
-			reqSSRF.RemoteAddr = "100.64.0.25:44557"
-			reqSSRF.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{{Subject: pkix.Name{CommonName: "rag-engine"}}}}
-			recSSRF := httptest.NewRecorder()
-			handler.ServeHTTP(recSSRF, reqSSRF)
-			if recSSRF.Code != http.StatusBadRequest && recSSRF.Code != http.StatusForbidden {
-				t.Fatalf("expected SSRF/external URL rejection (400/403) for %s, got %d", payload, recSSRF.Code)
-			}
-		}
-	})
-
-	// 5. Google OIDC + PKCE + RS256 JWKS verification & viewer vs admin RBAC enforcement
-	t.Run("GoogleOIDC_PKCE_JWKS_And_RBAC_ViewerVsAdmin", func(t *testing.T) {
-		issuer := "https://mock-google-oidc.local"
-		privKey, err := rsa.GenerateKey(rand.Reader, 2048)
-		if err != nil {
-			t.Fatalf("generate OIDC signing key: %v", err)
-		}
-		var nextClaims map[string]interface{}
-		var expectedChallenge string
-
-		idpMux := http.NewServeMux()
-		idpMux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
-			_ = json.NewEncoder(w).Encode(map[string]string{
-				"issuer":                 issuer,
-				"authorization_endpoint": issuer + "/authorize",
-				"token_endpoint":         issuer + "/token",
-				"jwks_uri":               issuer + "/jwks",
-			})
-		})
-		idpMux.HandleFunc("/jwks", func(w http.ResponseWriter, _ *http.Request) {
-			eBytes := big.NewInt(int64(privKey.PublicKey.E)).Bytes()
-			_ = json.NewEncoder(w).Encode(map[string]interface{}{
-				"keys": []map[string]string{{
-					"kty": "RSA",
-					"kid": "phase5-kid",
-					"alg": "RS256",
-					"use": "sig",
-					"n":   base64.RawURLEncoding.EncodeToString(privKey.PublicKey.N.Bytes()),
-					"e":   base64.RawURLEncoding.EncodeToString(eBytes),
-				}},
-			})
-		})
-		idpMux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
-			_ = r.ParseForm()
-			digest := sha256.Sum256([]byte(r.FormValue("code_verifier")))
-			if base64.RawURLEncoding.EncodeToString(digest[:]) != expectedChallenge {
-				http.Error(w, "pkce mismatch", http.StatusBadRequest)
-				return
-			}
-			_ = json.NewEncoder(w).Encode(map[string]string{
-				"access_token": "tok",
-				"id_token":     signPhase5JWT(t, privKey, "phase5-kid", nextClaims),
-			})
-		})
-
-		oidcClient := &http.Client{
-			Transport: phase5RoundTripFunc(func(req *http.Request) (*http.Response, error) {
-				rec := httptest.NewRecorder()
-				idpMux.ServeHTTP(rec, req)
-				return rec.Result(), nil
-			}),
-		}
-		oidcMgr := web_auth.NewOIDCManager(oidcClient)
-		authCfg := &web_auth.AuthConfig{
-			Google: web_auth.GoogleOIDCSettings{
-				ClientID:     "phase5-client",
-				ClientSecret: "phase5-secret",
-				RedirectURL:  "https://fleet.local/auth/google/callback",
-				IssuerURL:    issuer,
-			},
-			AllowedEmails: map[string]string{
-				"viewer@company.ch": web_auth.RoleViewer,
-				"ops@company.ch":    web_auth.RoleAdmin,
-			},
-		}
-
-		runLogin := func(email string) (*web_auth.VerifiedIdentity, error) {
-			startReq := httptest.NewRequest(http.MethodGet, "https://fleet.local/auth/google/login", nil)
-			startRec := httptest.NewRecorder()
-			if err := oidcMgr.StartLogin(startRec, startReq, authCfg, nil); err != nil {
-				t.Fatalf("StartLogin failed: %v", err)
-			}
-			loc, err := url.Parse(startRec.Header().Get("Location"))
-			if err != nil {
-				t.Fatalf("parse auth redirect: %v", err)
-			}
-			expectedChallenge = loc.Query().Get("code_challenge")
-			nextClaims = map[string]interface{}{
-				"iss":            issuer,
-				"sub":            "sub-" + email,
-				"aud":            "phase5-client",
-				"exp":            time.Now().Add(5 * time.Minute).Unix(),
-				"iat":            time.Now().Unix(),
-				"nonce":          loc.Query().Get("nonce"),
-				"email":          email,
-				"email_verified": true,
-				"name":           email,
-			}
-			cbURL := fmt.Sprintf("https://fleet.local/auth/google/callback?code=auth-code&state=%s", url.QueryEscape(loc.Query().Get("state")))
-			cbReq := httptest.NewRequest(http.MethodGet, cbURL, nil)
-			for _, c := range startRec.Result().Cookies() {
-				cbReq.AddCookie(c)
-			}
-			cbRec := httptest.NewRecorder()
-			id, _, cbErr := oidcMgr.CompleteLogin(cbRec, cbReq, authCfg, nil)
-			return id, cbErr
-		}
-
-		// 5a. Non-allowlisted intruder rejected
-		if _, err := runLogin("intruder@evil.com"); err == nil {
-			t.Fatal("expected non-allowlisted intruder@evil.com to be rejected")
-		}
-
-		// 5b. Viewer & Admin identities verified with correct RBAC roles
-		viewerID, err := runLogin("viewer@company.ch")
-		if err != nil || viewerID.Role != web_auth.RoleViewer {
-			t.Fatalf("expected viewer login with RoleViewer, got id=%+v err=%v", viewerID, err)
-		}
-		adminID, err := runLogin("ops@company.ch")
-		if err != nil || adminID.Role != web_auth.RoleAdmin {
-			t.Fatalf("expected admin login with RoleAdmin, got id=%+v err=%v", adminID, err)
-		}
-
-		// 5c. EnforceRBACMiddleware blocks viewer on admin/mutating routes while allowing admin
-		sm := scs.New()
-		okHandler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			w.WriteHeader(http.StatusOK)
-		})
-		protected := sm.LoadAndSave(web_auth.EnforceRBACMiddleware(okHandler, sm))
-
-		execAsRole := func(role, method, path string) int {
-			seedCtx, err := sm.Load(context.Background(), "")
-			if err != nil {
-				t.Fatalf("load session: %v", err)
-			}
-			sm.Put(seedCtx, "user_id", 1)
-			sm.Put(seedCtx, "role", role)
-			tok, _, err := sm.Commit(seedCtx)
-			if err != nil {
-				t.Fatalf("commit session: %v", err)
-			}
-			req := httptest.NewRequest(method, path, nil)
-			req.AddCookie(&http.Cookie{Name: sm.Cookie.Name, Value: tok})
-			rec := httptest.NewRecorder()
-			protected.ServeHTTP(rec, req)
-			return rec.Code
-		}
-
-		if code := execAsRole(viewerID.Role, http.MethodGet, "/api/v1/status"); code != http.StatusOK {
-			t.Fatalf("expected viewer GET /api/v1/status -> 200, got %d", code)
-		}
-		if code := execAsRole(viewerID.Role, http.MethodGet, "/SecretEncryption"); code != http.StatusForbidden {
-			t.Fatalf("expected viewer GET /SecretEncryption -> 403, got %d", code)
-		}
-		if code := execAsRole(viewerID.Role, http.MethodPost, "/api/v1/watchdog/restart"); code != http.StatusForbidden {
-			t.Fatalf("expected viewer POST /api/v1/watchdog/restart -> 403, got %d", code)
-		}
-		if code := execAsRole(adminID.Role, http.MethodPost, "/api/v1/watchdog/restart"); code != http.StatusOK {
-			t.Fatalf("expected admin POST /api/v1/watchdog/restart -> 200, got %d", code)
-		}
-	})
-
-	// 6. TimescaleDB sslmode=verify-full client DSNs & least-privilege SQL roles contract
+	// 4. TimescaleDB sslmode=verify-full client DSNs & least-privilege SQL roles contract
+	// (web-interface M2M/OIDC/RBAC & db_browser_reader scenarios reside in 02-Scenarios/private-go)
 	t.Run("TimescaleDB_VerifyFullDSN_And_LeastPrivilegeSQLRolesContract", func(t *testing.T) {
 		wdCfg := &toolbox_config.AppConfig{
 			Config: &distributed_config.Config{
@@ -915,24 +689,12 @@ NodeBundleBuilder().build_bundle(
 			t.Fatalf("expected verify-full mTLS DSN, got %s", dsn)
 		}
 
-		browserDSN := (web_pg.DBConfig{
-			IP:          "timescale-db",
-			Port:        5432,
-			User:        "db_browser_reader",
-			Password:    "reader_pw",
-			DBName:      "obsidiandb",
-			SSLMode:     "verify-full",
-			SSLRootCert: "/etc/bastien/tls/ca.crt",
-			SSLCertFile: "/etc/bastien/tls/web-interface.crt",
-			SSLKeyFile:  "/etc/bastien/tls/web-interface.key",
-		}).FormatDSN("")
-		if !strings.Contains(browserDSN, "sslmode=verify-full") || !strings.Contains(browserDSN, "db_browser_reader") {
-			t.Fatalf("expected db_browser_reader verify-full DSN, got %s", browserDSN)
-		}
-
 		initDir := filepath.Join(wsRoot, "docker-deployment", "modes", "docker", "init-db")
 		rolesBytes, err := os.ReadFile(filepath.Join(initDir, "03-least-privilege-roles.sql"))
 		if err != nil {
+			if os.IsNotExist(err) {
+				t.Skip("docker-deployment sibling repository not present in standalone public checkout; skipping SQL init-db file checks")
+			}
 			t.Fatalf("read 03-least-privilege-roles.sql: %v", err)
 		}
 		rolesSQL := string(rolesBytes)
@@ -966,4 +728,195 @@ NodeBundleBuilder().build_bundle(
 			t.Fatal("postgres-tls-entrypoint.sh must start PostgreSQL with -c ssl=on")
 		}
 	})
+}
+
+// -----------------------------------------------------------------------------
+
+func TestPhase5HybridSecurity_ExpiredAndNotYetValidCertificates(t *testing.T) {
+	dir := t.TempDir()
+	fleetCA := generatePhase5CA(t, dir, "Bastien-Antigravity Fleet Root CA")
+	srvCert, srvKey := fleetCA.issueLeaf(t, dir, "config-server", 101)
+	expCert, expKey := fleetCA.issueLeafWithWindow(
+		t, dir, "rag-engine", 102,
+		time.Now().Add(-48*time.Hour),
+		time.Now().Add(-1*time.Hour),
+	)
+	futureCert, futureKey := fleetCA.issueLeafWithWindow(
+		t, dir, "rag-engine", 103,
+		time.Now().Add(2*time.Hour),
+		time.Now().Add(48*time.Hour),
+	)
+
+	srv, err := safesocket.CreateServerWithConfig("auto-hello:config-server", "127.0.0.1:0", safesocket.SocketConfig{
+		CAFile:   fleetCA.certPath,
+		CertFile: srvCert,
+		KeyFile:  srvKey,
+		TLSMode:  "strict",
+	}, true)
+	if err != nil {
+		t.Fatalf("start strict auto-hello server: %v", err)
+	}
+	defer srv.Close()
+
+	addr, err := srv.GetAddr()
+	if err != nil {
+		t.Fatalf("get server addr: %v", err)
+	}
+
+	cases := []struct {
+		name string
+		cert string
+		key  string
+	}{
+		{"ExpiredLeafCertRejected", expCert, expKey},
+		{"NotYetValidLeafCertRejected", futureCert, futureKey},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			acceptRes := make(chan error, 1)
+			go func() {
+				conn, aErr := srv.Accept()
+				if conn != nil {
+					_ = conn.Close()
+				}
+				acceptRes <- aErr
+			}()
+
+			cli, dialErr := safesocket.CreateClientWithConfig("tls-hello:rag-engine", addr, safesocket.SocketConfig{
+				CAFile:     fleetCA.certPath,
+				CertFile:   tc.cert,
+				KeyFile:    tc.key,
+				ServerName: "127.0.0.1",
+			}, true)
+			if cli != nil {
+				_ = cli.Close()
+			}
+			if dialErr == nil {
+				select {
+				case srvErr := <-acceptRes:
+					if srvErr == nil {
+						t.Fatalf("expected server to reject %s", tc.name)
+					}
+				case <-time.After(5 * time.Second):
+					t.Fatalf("timeout waiting for rejection of %s", tc.name)
+				}
+			}
+		})
+	}
+}
+
+// -----------------------------------------------------------------------------
+
+func TestPhase5HybridSecurity_PartialCorruptProvisioningAndRollingPolicy(t *testing.T) {
+	dir := t.TempDir()
+	fleetCA := generatePhase5CA(t, dir, "Bastien-Antigravity Fleet Root CA")
+	srvCert, srvKey := fleetCA.issueLeaf(t, dir, "config-server", 201)
+	cliCert, cliKey := fleetCA.issueLeaf(t, dir, "notif-server", 202)
+
+	// 1. Partial TLS provisioning (cert without key) MUST fail fast even in auto mode
+	partialCert := filepath.Join(dir, "partial.crt")
+	if err := os.WriteFile(partialCert, []byte("-----BEGIN CERTIFICATE-----\nCORRUPT\n-----END CERTIFICATE-----\n"), 0o600); err != nil {
+		t.Fatalf("write partial cert: %v", err)
+	}
+	if srv, err := safesocket.CreateServerWithConfig("auto-hello:config-server", "127.0.0.1:0", safesocket.SocketConfig{
+		CAFile:   fleetCA.certPath,
+		CertFile: partialCert,
+		KeyFile:  filepath.Join(dir, "missing.key"),
+		TLSMode:  "auto",
+	}, true); err == nil {
+		_ = srv.Close()
+		t.Fatal("expected partial/corrupt TLS provisioning to fail fast even in auto mode")
+	}
+
+	// 2. Rolling compatibility: auto mode accepts legacy loopback tcp-hello alongside mTLS tls-hello
+	autoSrv, err := safesocket.CreateServerWithConfig("auto-hello:config-server", "127.0.0.1:0", safesocket.SocketConfig{
+		CAFile:   fleetCA.certPath,
+		CertFile: srvCert,
+		KeyFile:  srvKey,
+		TLSMode:  "auto",
+	}, true)
+	if err != nil {
+		t.Fatalf("start auto server: %v", err)
+	}
+	defer autoSrv.Close()
+	autoAddr, _ := autoSrv.GetAddr()
+
+	acceptDone := make(chan error, 1)
+	go func() {
+		conn, aErr := autoSrv.Accept()
+		if aErr != nil {
+			acceptDone <- aErr
+			return
+		}
+		defer conn.Close()
+		_, rErr := conn.ReadMessage()
+		acceptDone <- rErr
+	}()
+	legacyCli, err := safesocket.CreateClient("tcp-hello:notif-server", autoAddr, "", true)
+	if err != nil {
+		t.Fatalf("expected legacy loopback tcp-hello client to connect in auto mode: %v", err)
+	}
+	if err := legacyCli.Send([]byte("legacy-ping")); err != nil {
+		t.Fatalf("legacy client send failed: %v", err)
+	}
+	_ = legacyCli.Close()
+	if err := <-acceptDone; err != nil {
+		t.Fatalf("auto server failed on legacy loopback tcp-hello: %v", err)
+	}
+
+	// 3. Rolling to strict mode immediately rejects legacy plaintext while accepting mTLS
+	strictSrv, err := safesocket.CreateServerWithConfig("auto-hello:config-server", "127.0.0.1:0", safesocket.SocketConfig{
+		CAFile:   fleetCA.certPath,
+		CertFile: srvCert,
+		KeyFile:  srvKey,
+		TLSMode:  "strict",
+	}, true)
+	if err != nil {
+		t.Fatalf("start strict server: %v", err)
+	}
+	defer strictSrv.Close()
+	strictAddr, _ := strictSrv.GetAddr()
+
+	go func() {
+		conn, aErr := strictSrv.Accept()
+		if conn != nil {
+			_ = conn.Close()
+		}
+		acceptDone <- aErr
+	}()
+	plainCli, _ := safesocket.CreateClient("tcp-hello:notif-server", strictAddr, "", true)
+	if plainCli != nil {
+		_ = plainCli.Close()
+	}
+	if srvErr := <-acceptDone; srvErr == nil {
+		t.Fatal("expected strict server to reject legacy plaintext tcp-hello")
+	}
+
+	go func() {
+		conn, aErr := strictSrv.Accept()
+		if aErr != nil {
+			acceptDone <- aErr
+			return
+		}
+		defer conn.Close()
+		_, rErr := conn.ReadMessage()
+		acceptDone <- rErr
+	}()
+	mtlsCli, err := safesocket.CreateClientWithConfig("tls-hello:notif-server", strictAddr, safesocket.SocketConfig{
+		CAFile:     fleetCA.certPath,
+		CertFile:   cliCert,
+		KeyFile:    cliKey,
+		ServerName: "127.0.0.1",
+	}, true)
+	if err != nil {
+		t.Fatalf("expected mTLS client to succeed against strict server: %v", err)
+	}
+	if err := mtlsCli.Send([]byte("strict-mtls-ping")); err != nil {
+		t.Fatalf("mTLS send failed: %v", err)
+	}
+	_ = mtlsCli.Close()
+	if err := <-acceptDone; err != nil {
+		t.Fatalf("strict server failed on valid mTLS client: %v", err)
+	}
 }

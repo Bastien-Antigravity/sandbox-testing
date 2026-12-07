@@ -12,8 +12,6 @@ require (
 	github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261207004607-e1b3aa24007c
 	github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261207005504-6fdea78608d4
 	github.com/Bastien-Antigravity/watchdog-agent v0.0.2-0.20261207010127-66839785f494
-	github.com/Bastien-Antigravity/web-interface v0.0.2-0.20261207005717-9d987de2cbe0
-	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/lib/pq v1.11.2
 	github.com/nats-io/nats.go v1.52.0
 	github.com/stretchr/testify v1.11.1
@@ -30,8 +28,6 @@ require (
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/edsrzf/mmap-go v1.2.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/gorilla/csrf v1.7.3 // indirect
-	github.com/gorilla/securecookie v1.1.2 // indirect
 	github.com/jinzhu/inflection v1.0.0 // indirect
 	github.com/jinzhu/now v1.1.5 // indirect
 	github.com/klauspost/compress v1.18.5 // indirect

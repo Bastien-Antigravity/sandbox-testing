@@ -1,4 +1,4 @@
-package scenarios
+package privatescenarios
 
 // =============================================================================
 // ESSENTIAL PROCESS:
@@ -143,7 +143,6 @@ func TestWebCryptoClientCipherGoParity(t *testing.T) {
 		t.Fatalf("GenerateEphemeralKeyPairPEM failed: %v", err)
 	}
 
-	// Derive PKCS#1 public key PEM from the same RSA keypair to verify ASN.1 wrapping too.
 	privKey, err := web_crypto.ParsePrivateKeyPEM(dcPrivPKCS1)
 	if err != nil {
 		t.Fatalf("ParsePrivateKeyPEM failed: %v", err)
