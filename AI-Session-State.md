@@ -14,3 +14,5 @@ tags:
 Mission-ID: MISSION-AUTONOMOUS-001
 Trace-ID: TRACE-AUTONOMOUS-001
 Status: Active / Ready
+
+- **2026-12-07 (Phase 4 Data-Plane Security)**: Added `TestPhase5HybridSecurity` in `02-Scenarios/go/phase5_hybrid_security_test.go` covering SafeSocket `auto-hello` spoof/rogue-CA rejection, live `nats-server` `verify_and_map` role subject ACL enforcement, scoped RSA/Machine B `node-bundle` zero-secret leakage, HTTP M2M + OpenMFE SSRF allowlists, Google OIDC PKCE/JWKS + viewer/admin RBAC, and TimescaleDB `verify-full` + least-privilege SQL role contracts.
