@@ -9,7 +9,7 @@ require (
 	github.com/Bastien-Antigravity/flexible-logger v0.0.2-0.20261213125658-f68c12a5ebb3
 	github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261213125734-319fe00b46c3
 	github.com/Bastien-Antigravity/notif-server v0.0.2-0.20261213125959-e7cee96c0c45
-	github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261213112054-e1217d567d01
+	github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261213164416-f3dd3a907075
 	github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261213125805-41d92391a60f
 	github.com/Bastien-Antigravity/watchdog-agent v0.0.2-0.20261213130032-1f64d374d7fd
 	github.com/lib/pq v1.11.2

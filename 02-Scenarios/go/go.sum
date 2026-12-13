@@ -10,8 +10,8 @@ github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261213125734-319f
 github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261213125734-319fe00b46c3/go.mod h1:TIQvhkHgj/x5UbgmCwg7KaikmUMBBYziJVH+VkG+6zA=
 github.com/Bastien-Antigravity/notif-server v0.0.2-0.20261213125959-e7cee96c0c45 h1:cmOijNebgffsYMwluQ0C78wiRF8fi0vH3qRiEsDsiBw=
 github.com/Bastien-Antigravity/notif-server v0.0.2-0.20261213125959-e7cee96c0c45/go.mod h1:CHhxoutr1YStGEGU2CD0FKnaKDXFyDFPpJk9Af8rieQ=
-github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261213112054-e1217d567d01 h1:1/x7eHEcLQlh3PYulH4nNe4WTJzOlBXFPCNXh+dg/wo=
-github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261213112054-e1217d567d01/go.mod h1:vcz4NwO7YTF1uGea+FYbL1BP+45Ah+FnapZvhpdl1vI=
+github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261213164416-f3dd3a907075 h1:HNkp14hy3ep17QopfGjlUHqgGoxbqPOT6UfooiSnyu4=
+github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261213164416-f3dd3a907075/go.mod h1:vcz4NwO7YTF1uGea+FYbL1BP+45Ah+FnapZvhpdl1vI=
 github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261213125805-41d92391a60f h1:XPC96tuTmQjBew7SRLeniCnf9hFSaw1V16Rv/7rs10E=
 github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261213125805-41d92391a60f/go.mod h1:VM1x0/02ql3gI/Q8NyX9NlDipMkCQwg44iULpLnUECE=
 github.com/Bastien-Antigravity/watchdog-agent v0.0.2-0.20261213130032-1f64d374d7fd h1:jDOD5dfIMZuvh8CHn8hNRz2p968INyEC/f598rUmpRI=
