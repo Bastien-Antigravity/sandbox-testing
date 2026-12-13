@@ -1,6 +1,6 @@
 module github.com/Bastien-Antigravity/sandbox-testing/04-Mock-Provider
 
-go 1.25.4
+go 1.25.8
 
 require (
 	github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261209132507-c3fd2cfb55a7
