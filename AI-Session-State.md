@@ -18,3 +18,5 @@ Status: Active / Ready
 - **2026-12-07 (Phase 4 Data-Plane Security)**: Added `TestPhase5HybridSecurity` in `02-Scenarios/go/phase5_hybrid_security_test.go` covering SafeSocket `auto-hello` spoof/rogue-CA rejection, live `nats-server` `verify_and_map` role subject ACL enforcement, scoped RSA/Machine B `node-bundle` zero-secret leakage, HTTP M2M + OpenMFE SSRF allowlists, Google OIDC PKCE/JWKS + viewer/admin RBAC, and TimescaleDB `verify-full` + least-privilege SQL role contracts.
 
 - **2026-12-07 (Dead-Code Pruning)**: Removed unused helper `contains` in `02-Scenarios/go/test_utils.go` (`staticcheck U1000` clean).
+
+- **2026-12-13 (SafeSocket RC Hardening Scenarios)**: Added `02-Scenarios/go/safe_socket_rc_hardening_test.go` verifying cross-repo `microservice-toolbox/conn_manager` + `wiretap` + `safe-socket` dual-mode `auto-hello` fail-closed TLS policy (`ErrTLSCredentialsRequired`, `ValidateTLSMode`, `PeerVerification`), `udp-reliable` ordered sliding-window delivery & terminal `ErrDeliveryFailed`, and SHM exclusive `StatusConnecting` ownership (`ErrShmBusy`) & monotonic session generation recovery.
