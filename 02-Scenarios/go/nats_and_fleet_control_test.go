@@ -63,17 +63,20 @@ func TestScenario_ObsoletePlatformScriptsRemoved(t *testing.T) {
 // TestScenario_WatchdogNatsCrossPlatformResilience validates that the watchdog agent
 // safely handles NATS across different OS architectures without crashing or port fighting.
 func TestScenario_WatchdogNatsCrossPlatformResilience(t *testing.T) {
-	// 1. Verify fleet keywords recognize Docker and external proxies
-	// to prevent watchdog from erroneously treating Docker-bound ports as non-fleet conflicts
+	// 1. Verify fleet keywords recognize native fleet services while excluding docker/postgres engines [WD-01]
+	// so watchdog-agent never kills external Docker Engine processes or container proxies.
 	deployDir := resolveDockerDeploymentDir(t)
 	utilsGoPath := filepath.Join(deployDir, "..", "watchdog-agent", "src", "utils", "utils.go")
 	utilsContent, err := os.ReadFile(utilsGoPath)
 	require.NoError(t, err)
 	uStr := string(utilsContent)
 
-	assert.True(t, strings.Contains(uStr, `"docker"`), "fleetKeywords must include 'docker'")
-	assert.True(t, strings.Contains(uStr, `"docker-proxy"`), "fleetKeywords must include 'docker-proxy'")
 	assert.True(t, strings.Contains(uStr, `"nats-server"`), "fleetKeywords must include 'nats-server'")
+	assert.True(t, strings.Contains(uStr, `"watchdog-agent"`), "fleetKeywords must include 'watchdog-agent'")
+	assert.True(t, strings.Contains(uStr, `"config-server"`), "fleetKeywords must include 'config-server'")
+	assert.True(t, strings.Contains(uStr, `"log-server"`), "fleetKeywords must include 'log-server'")
+	assert.False(t, strings.Contains(uStr, `"docker"`), "fleetKeywords must exclude 'docker' [WD-01]")
+	assert.False(t, strings.Contains(uStr, `"docker-proxy"`), "fleetKeywords must exclude 'docker-proxy' [WD-01]")
 
 	// 2. Test port liveness detection helper
 	// Spin up a mock TCP listener simulating an external NATS broker (or Docker container)

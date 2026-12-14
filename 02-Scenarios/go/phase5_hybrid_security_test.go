@@ -650,21 +650,19 @@ NodeBundleBuilder().build_bundle(
 	t.Run("TimescaleDB_VerifyFullDSN_And_LeastPrivilegeSQLRolesContract", func(t *testing.T) {
 		wdCfg := &toolbox_config.AppConfig{
 			Config: &distributed_config.Config{
-				Config: &dcore.Config{
-					Capabilities: map[string]interface{}{
-						"timescale_db": map[string]interface{}{
-							"ip":       "timescale-db",
-							"port":     "5432",
-							"user":     "dbuser",
-							"password": "fallback_password",
-							"db_name":  "obsidiandb",
-							"sslmode":  "verify-full",
-						},
-						"watchdog_agent": map[string]interface{}{
-							"db_name": "obsidiandb",
-						},
+				Config: dcore.NewConfigWithCapabilities(map[string]interface{}{
+					"timescale_db": map[string]interface{}{
+						"ip":       "timescale-db",
+						"port":     "5432",
+						"user":     "dbuser",
+						"password": "fallback_password",
+						"db_name":  "obsidiandb",
+						"sslmode":  "verify-full",
 					},
-				},
+					"watchdog_agent": map[string]interface{}{
+						"db_name": "obsidiandb",
+					},
+				}),
 			},
 			Local: map[string]interface{}{
 				"watchdog_agent": map[string]interface{}{

@@ -86,7 +86,7 @@ capabilities:
 		err = distconf_loader.LoadConfigFromFile(cfg, confPath)
 		require.NoError(t, err)
 
-		capMap, ok := cfg.Capabilities["tele_remote"].(map[string]interface{})
+		capMap, ok := cfg.LookupCapabilityMap("tele_remote")
 		require.True(t, ok)
 		loadedToken, ok := capMap["token"].(string)
 		require.True(t, ok)
@@ -168,7 +168,7 @@ local:
 		assert.Equal(t, localSecret, decryptedSalt)
 
 		// 3. Verify local section is NOT in capabilities (so it is never broadcast to config-server)
-		_, inCaps := ac.Config.Capabilities["local"]
+		_, inCaps := ac.Config.LookupCapabilityRaw("local")
 		assert.False(t, inCaps, "Local configuration must never be exposed inside capabilities")
 	})
 }

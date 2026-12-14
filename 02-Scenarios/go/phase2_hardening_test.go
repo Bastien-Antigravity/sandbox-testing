@@ -93,12 +93,12 @@ func TestPhase2Hardening(t *testing.T) {
 		t.Setenv("CONFIG_PATH", tmpCfg)
 
 		dConf := distributed_config.New("standalone")
-		dConf.Capabilities = map[string]interface{}{
+		dConf.ReplaceCapabilities(map[string]interface{}{
 			"phase2_svc": map[string]interface{}{
 				"ip":   "127.0.0.1",
 				"port": "9101",
 			},
-		}
+		})
 		ac := &config.AppConfig{
 			Profile: "standalone",
 			Config:  dConf,

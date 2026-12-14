@@ -109,19 +109,26 @@ class TestScaffoldingScenario(unittest.TestCase):
             self.assertEqual(compose_data["networks"]["teleremote-network"]["name"], "teleremote-network")
             self.assertTrue(compose_data["networks"]["teleremote-network"]["external"])
 
-            # Check standalone buildability: must clone shared internal repos in builder stage
-            self.assertIn("microservice-toolbox.git", dockerfile)
+            # Check standalone lockfile-exact buildability (AGENTS.md Invariant 10)
+            self.assertNotIn("git clone -b develop", dockerfile)
+            self.assertIn("LABEL org.opencontainers.image.source=", dockerfile)
             if s_lang == "go":
                 self.assertIn("FROM golang:1.25-alpine AS builder", dockerfile)
                 self.assertIn("FROM alpine:3.20", dockerfile)
+                self.assertIn('GOPRIVATE="github.com/Bastien-Antigravity/*"', dockerfile)
+                self.assertIn("GOWORK=off", dockerfile)
+                self.assertIn("go mod download", dockerfile)
+                self.assertIn("go mod verify", dockerfile)
             elif s_lang == "cpp":
                 self.assertIn("FROM alpine:3.20 AS cpp-builder", dockerfile)
                 self.assertIn("FROM alpine:3.20", dockerfile)
                 self.assertIn("libdistconf.so", dockerfile)
+                self.assertIn("fleet-ffi.lock", dockerfile)
             else:
                 self.assertIn("FROM golang:1.25-alpine AS go-builder", dockerfile)
                 self.assertIn("FROM python:3.12-alpine", dockerfile)
                 self.assertIn("libunilog.so", dockerfile)
+                self.assertIn("fleet-ffi.lock", dockerfile)
 
         print("  ✅ STAGE 2 Complete: Dockerfile and compose network adhere to 12-Docker-Deployment-Standards.")
 
@@ -130,15 +137,17 @@ class TestScaffoldingScenario(unittest.TestCase):
         # ---------------------------------------------------------------------
         print("\n[STAGE 3] Auditing standalone.yaml Symlink & Self-Healing Contract...")
 
+        expected_native = (WORKSPACE_ROOT / "docker-deployment" / "modes" / "local" / "config" / "native.yaml").resolve()
         for s_dir in [go_dir, py_dir, cpp_dir]:
             symlink = s_dir / "standalone.yaml"
             self.assertTrue(symlink.is_symlink())
+            self.assertTrue(symlink.exists(), f"{symlink} must not be dangling")
             target = os.readlink(symlink)
-            self.assertEqual(target, "../docker-deployment/modes/local/config/native.yaml")
-
-            # Verify target relative depth matches heal.go pattern (1 level up from repo root)
-            heal_pattern = f"../docker-deployment/modes/local/config/native.yaml"
-            self.assertEqual(target, heal_pattern)
+            self.assertTrue(
+                target.endswith("docker-deployment/modes/local/config/native.yaml"),
+                f"Unexpected standalone.yaml symlink target: {target}",
+            )
+            self.assertEqual(symlink.resolve(), expected_native)
 
         print("  ✅ STAGE 3 Complete: Symlink relative depths conform to watchdog heal.go.")
 

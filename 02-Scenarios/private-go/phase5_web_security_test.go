@@ -86,11 +86,9 @@ func TestPhase5WebInterfaceSecurity(t *testing.T) {
 	t.Run("HTTP_M2M_Auth_And_OpenMFE_SSRF_Allowlist_Enforcement", func(t *testing.T) {
 		appCfg := &toolbox_config.AppConfig{
 			Config: &distributed_config.Config{
-				Config: &dcore.Config{
-					Capabilities: map[string]interface{}{
-						"rag_engine": map[string]interface{}{"ip": "100.64.0.25", "port": "8090"},
-					},
-				},
+				Config: dcore.NewConfigWithCapabilities(map[string]interface{}{
+					"rag_engine": map[string]interface{}{"ip": "100.64.0.25", "port": "8090"},
+				}),
 			},
 			Local: map[string]interface{}{
 				"web_interface": map[string]interface{}{

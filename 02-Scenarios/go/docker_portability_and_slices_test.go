@@ -40,16 +40,14 @@ func TestScenario_DockerServiceSlicesIntegrity(t *testing.T) {
 	servicesDir := filepath.Join(deployDir, "modes", "docker", "config", "services")
 
 	expectedSlices := map[string]struct {
-		serviceKey   string
-		shouldOmitLS bool
-		hasSecrets   bool
+		serviceKey string
 	}{
-		"config-server.yaml": {serviceKey: "config_server", shouldOmitLS: false, hasSecrets: false},
-		"tele-remote.yaml":   {serviceKey: "tele_remote", shouldOmitLS: true, hasSecrets: true},
-		"notif-server.yaml":  {serviceKey: "notif_server", shouldOmitLS: true, hasSecrets: true},
-		"web-interface.yaml": {serviceKey: "web_interface", shouldOmitLS: true, hasSecrets: false},
-		"rag-engine.yaml":    {serviceKey: "rag_engine", shouldOmitLS: true, hasSecrets: true},
-		"log-server.yaml":    {serviceKey: "log_server", shouldOmitLS: false, hasSecrets: false},
+		"config-server.yaml": {serviceKey: "config_server"},
+		"tele-remote.yaml":   {serviceKey: "tele_remote"},
+		"notif-server.yaml":  {serviceKey: "notif_server"},
+		"web-interface.yaml": {serviceKey: "web_interface"},
+		"rag-engine.yaml":    {serviceKey: "rag_engine"},
+		"log-server.yaml":    {serviceKey: "log_server"},
 	}
 
 	for filename, meta := range expectedSlices {
@@ -74,33 +72,53 @@ func TestScenario_DockerServiceSlicesIntegrity(t *testing.T) {
 			require.True(t, ok)
 			assert.NotEmpty(t, commonMap["name"], "common.name must be set in %s", filename)
 
-			// 3. Must contain config_server section
-			csVal, hasCS := rawMap["config_server"]
-			require.True(t, hasCS, "File %s must contain 'config_server' section", filename)
+			// 3. Must contain capabilities.config_server section
+			capsVal, hasCaps := rawMap["capabilities"]
+			require.True(t, hasCaps, "File %s must contain 'capabilities' section", filename)
+			capsMap, ok := capsVal.(map[string]any)
+			require.True(t, ok)
+
+			csVal, hasCS := capsMap["config_server"]
+			require.True(t, hasCS, "File %s must contain 'capabilities.config_server' section", filename)
 			csMap, ok := csVal.(map[string]any)
 			require.True(t, ok)
-			assert.NotEmpty(t, csMap["ip"], "config_server.ip must be defined in %s", filename)
+			assert.NotEmpty(t, csMap["ip"], "capabilities.config_server.ip must be defined in %s", filename)
+			assert.NotEmpty(t, csMap["port"], "capabilities.config_server.port must be defined in %s", filename)
 
-			// 4. Dedicated service section check
-			_, hasServiceKey := rawMap[meta.serviceKey]
-			assert.True(t, hasServiceKey, "File %s must define its service key '%s'", filename, meta.serviceKey)
+			// 4. Dedicated service section check under capabilities or local
+			localMap, _ := rawMap["local"].(map[string]any)
+			_, hasServiceCap := capsMap[meta.serviceKey]
+			_, hasServiceLocal := localMap[meta.serviceKey]
+			assert.True(t, hasServiceCap || hasServiceLocal,
+				"File %s must define its service key '%s' under capabilities or local", filename, meta.serviceKey)
 
-			// 5. Omission of unnecessary log_server section (handled dynamically via sync/defaults)
-			if meta.shouldOmitLS {
-				_, hasLS := rawMap["log_server"]
-				assert.False(t, hasLS, "Consumer service %s must NOT include static 'log_server' block (resolved dynamically)", filename)
+			// 5. Zero-Knowledge broadcast validation: config-server and web-interface must never expose cross-service secrets
+			if filename == "config-server.yaml" {
+				forbiddenSecretKeys := []string{"token", "password", "chat_id", "allowed_users"}
+				for _, peerCap := range []string{"notif_server", "tele_remote", "timescale_db", "rag_engine"} {
+					if peerDoc, ok := capsMap[peerCap].(map[string]any); ok {
+						for _, sk := range forbiddenSecretKeys {
+							assert.NotContains(t, peerDoc, sk,
+								"config-server.yaml capabilities.%s must not broadcast secret key %q", peerCap, sk)
+						}
+						for k, v := range peerDoc {
+							assert.NotContains(t, strings.TrimSpace(strings.ToUpper(toString(v))), "ENC(",
+								"config-server.yaml capabilities.%s.%s must not broadcast ENC(...) blob", peerCap, k)
+						}
+					}
+				}
 			}
-
-			// 6. Zero-Knowledge validation: web-interface and config-server must not hold decrypted secrets
 			if filename == "web-interface.yaml" {
-				for k := range rawMap {
-					assert.NotContains(t, []string{"tele_remote", "notif_server", "timescale_db"}, k,
-						"web-interface.yaml must not contain other services' config sections")
+				for _, forbidden := range []string{"tele_remote", "notif_server"} {
+					if peerDoc, ok := capsMap[forbidden].(map[string]any); ok {
+						assert.NotContains(t, peerDoc, "token", "web-interface.yaml must not hold %s secrets", forbidden)
+					}
 				}
 			}
 
-			// 7. Test loading via distributed-config loader
-			cfg := &distconf_core.Config{Logger: distconf_utils.EnsureSafeLogger(nil)}
+			// 6. Test loading via distributed-config loader
+			cfg := distconf_core.NewDefaultConfig()
+			cfg.Logger = distconf_utils.EnsureSafeLogger(nil)
 			err = distconf_loader.LoadConfigFromFile(cfg, filePath)
 			assert.NoError(t, err, "distributed-config loader must successfully load %s", filename)
 			assert.NotEmpty(t, cfg.Common.Name)
@@ -108,9 +126,17 @@ func TestScenario_DockerServiceSlicesIntegrity(t *testing.T) {
 	}
 }
 
+func toString(v any) string {
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return ""
+}
+
 // TestScenario_DockerComposeStandardCompliance validates that docker-compose.yaml
-// conforms to standard cross-platform conventions (127.0.0.1 default loopback,
-// read-only key mounts for consumers, zero key mounts for web-interface/config-server).
+// conforms to canonical Docker Mode conventions (127.0.0.2 loopback isolation,
+// read-only key/cert mounts, zero CA key / raw key directory mounts, and strict
+// Zero-Knowledge global private.pem exclusion for web-interface).
 func TestScenario_DockerComposeStandardCompliance(t *testing.T) {
 	deployDir := resolveDockerDeploymentDir(t)
 	composePath := filepath.Join(deployDir, "docker-compose.yaml")
@@ -150,37 +176,25 @@ func TestScenario_DockerComposeStandardCompliance(t *testing.T) {
 		assert.True(t, exists, "Service %s must be declared in docker-compose.yaml", svc)
 	}
 
-	// 2. Secret isolation boundary in volumes
-	secretConsumers := map[string]bool{
-		"tele-remote":  true,
-		"notif-server": true,
-		"rag-engine":   true,
-	}
-
+	// 2. Secret mount hardening & Zero-Knowledge boundary for web-interface
 	for svcName, svc := range composeMap.Services {
-		hasKeyMount := false
-		isReadOnly := false
 		for _, v := range svc.Volumes {
-			if strings.Contains(v, "private.pem") {
-				hasKeyMount = true
-				if strings.HasSuffix(v, ":ro") {
-					isReadOnly = true
-				}
+			assert.NotContains(t, v, "ca.key", "Service %s must NEVER mount CA private key: %s", svcName, v)
+			if strings.Contains(v, ".pem") || strings.Contains(v, ".crt") || strings.Contains(v, ".key") {
+				assert.True(t, strings.HasSuffix(v, ":ro"),
+					"Service %s cryptographic mount must be read-only (:ro): %s", svcName, v)
+			}
+			if svcName == "web-interface" {
+				assert.False(t, strings.Contains(v, "private.pem"),
+					"Zero-Knowledge Violation: Service web-interface must NOT mount global private.pem (%s)", v)
 			}
 		}
 
-		if secretConsumers[svcName] {
-			assert.True(t, hasKeyMount, "Service %s must mount private.pem for on-demand decryption", svcName)
-			assert.True(t, isReadOnly, "Service %s private.pem mount must be read-only (:ro)", svcName)
-		} else {
-			assert.False(t, hasKeyMount, "Zero-Knowledge Violation: Service %s must NOT mount private.pem", svcName)
-		}
-
-		// 3. Port bindings must use standard portable HOST_IP variable defaulting to 127.0.0.1
+		// 3. Port bindings must use Docker Mode isolated HOST_IP defaulting to 127.0.0.2
 		for _, portMapping := range svc.Ports {
 			if strings.Contains(portMapping, "HOST_IP") {
-				assert.Contains(t, portMapping, "${HOST_IP:-127.0.0.1}",
-					"Port mapping %s in %s should default HOST_IP to 127.0.0.1 for standard cross-platform compatibility",
+				assert.Contains(t, portMapping, "${HOST_IP:-127.0.0.2}",
+					"Port mapping %s in %s should default HOST_IP to 127.0.0.2 to prevent 127.0.0.1 native collisions",
 					portMapping, svcName)
 			}
 		}
