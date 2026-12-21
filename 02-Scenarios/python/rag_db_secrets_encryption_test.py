@@ -51,7 +51,7 @@ def run_scenario_tests():
 
     db_cfg = DBConfigService(config, logger)
     test_key = "enrichment.llm_api_key"
-    plaintext_secret = "sk-live-secret-test-scenario-token-xyz-12345"
+    plaintext_secret = "sk-live-secret-test-scenario-token-xyz-12345"  # safe:ignore — synthetic scenario test fixture
 
     try:
         # STAGE 1: Verify Key Classification

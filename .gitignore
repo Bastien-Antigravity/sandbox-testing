@@ -35,6 +35,7 @@ go.work
 go.work.sum
 __debug_bin
 *.test
+04-Mock-Provider/04-Mock-Provider
 
 # Python
 __pycache__/
