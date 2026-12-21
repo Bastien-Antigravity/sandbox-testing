@@ -1,5 +1,5 @@
 # [FLEET-ARCHITECT] Continuous Integration & Cross-Repo E2E Verification
-# Sync-ID: 2026-12-21-SANDBOX-002
+# Sync-ID: 2026-12-21-SANDBOX-003
 name: Fleet CI
 on:
   push:
@@ -41,19 +41,30 @@ jobs:
       - name: Checkout Multi-Repo Fleet Workspace (Exact Trigger SHA + develop Baseline)
         env:
           GH_TOKEN: ${{ secrets.FLEET_ACCESS_TOKEN || secrets.GITHUB_TOKEN }}
+          HAS_FLEET_TOKEN: ${{ secrets.FLEET_ACCESS_TOKEN != '' }}
           TRIGGER_EVENT: ${{ github.event_name }}
           TRIGGER_REPO: ${{ github.event.client_payload.repo }}
           TRIGGER_SHA: ${{ github.event.client_payload.sha }}
           SELF_SHA: ${{ github.sha }}
         run: |
           mkdir -p workspace && cd workspace
-          for repo in docker-deployment sandbox-testing microservice-toolbox safe-socket distributed-config flexible-logger universal-logger notif-server config-server tele-remote watchdog-agent web-interface; do
+          for repo in sandbox-testing microservice-toolbox safe-socket distributed-config flexible-logger universal-logger notif-server config-server tele-remote watchdog-agent; do
             echo "Cloning $repo (develop baseline)..."
             git clone --depth 1 -b develop "https://x-access-token:${GH_TOKEN}@github.com/Bastien-Antigravity/${repo}.git" "$repo"
           done
           mkdir -p obsidian-brain
           git clone --depth 1 -b develop "https://x-access-token:${GH_TOKEN}@github.com/Bastien-Antigravity/squad-agent-brain.git" obsidian-brain/08-Squad-Agent
-          git clone --depth 1 -b develop "https://x-access-token:${GH_TOKEN}@github.com/Bastien-Antigravity/obsidian-rag-mcp.git" obsidian-brain/09-RAG-Engine
+          git clone --depth 1 -b develop "https://x-access-token:${GH_TOKEN}@github.com/Bastien-Antigravity/fleet-operation-brain.git" obsidian-brain/05-Fleet-Operation
+
+          if [ "$HAS_FLEET_TOKEN" = "true" ]; then
+            for priv_repo in docker-deployment web-interface; do
+              echo "Cloning private repo $priv_repo (develop baseline)..."
+              git clone --depth 1 -b develop "https://x-access-token:${GH_TOKEN}@github.com/Bastien-Antigravity/${priv_repo}.git" "$priv_repo"
+            done
+            git clone --depth 1 -b develop "https://x-access-token:${GH_TOKEN}@github.com/Bastien-Antigravity/obsidian-rag-mcp.git" obsidian-brain/09-RAG-Engine
+          else
+            echo "::notice::FLEET_ACCESS_TOKEN not configured; skipping private repositories (docker-deployment, web-interface, obsidian-rag-mcp) and running public multi-repo scenarios."
+          fi
 
           if [ "$TRIGGER_EVENT" = "push" ] || [ "$TRIGGER_EVENT" = "pull_request" ]; then
             echo "Pinning workspace/sandbox-testing to triggering commit ${SELF_SHA}..."
@@ -62,9 +73,10 @@ jobs:
           elif [ "$TRIGGER_EVENT" = "repository_dispatch" ] && [ -n "$TRIGGER_REPO" ] && [ -n "$TRIGGER_SHA" ]; then
             repo_short="${TRIGGER_REPO#Bastien-Antigravity/}"
             case "$repo_short" in
-              squad-agent-brain) target_dir="obsidian-brain/08-Squad-Agent" ;;
-              obsidian-rag-mcp)  target_dir="obsidian-brain/09-RAG-Engine" ;;
-              *)                 target_dir="$repo_short" ;;
+              squad-agent-brain)     target_dir="obsidian-brain/08-Squad-Agent" ;;
+              fleet-operation-brain) target_dir="obsidian-brain/05-Fleet-Operation" ;;
+              obsidian-rag-mcp)      target_dir="obsidian-brain/09-RAG-Engine" ;;
+              *)                     target_dir="$repo_short" ;;
             esac
             if [ -d "$target_dir/.git" ]; then
               echo "Pinning workspace/${target_dir} to exact dispatched SHA ${TRIGGER_SHA}..."
@@ -86,15 +98,28 @@ jobs:
             fi
           done
 
-          ln -s docker-deployment/modes/local/config/native.yaml standalone.yaml
-          go work init ./config-server ./distributed-config ./flexible-logger ./microservice-toolbox ./notif-server ./sandbox-testing/02-Scenarios/go ./sandbox-testing/02-Scenarios/private-go ./sandbox-testing/04-Mock-Provider ./safe-socket ./tele-remote ./universal-logger ./watchdog-agent ./web-interface
+          if [ -f docker-deployment/modes/local/config/native.yaml ]; then
+            ln -s docker-deployment/modes/local/config/native.yaml standalone.yaml
+          fi
+
+          if [ "$HAS_FLEET_TOKEN" = "true" ]; then
+            go work init ./config-server ./distributed-config ./flexible-logger ./microservice-toolbox ./notif-server ./sandbox-testing/02-Scenarios/go ./sandbox-testing/02-Scenarios/private-go ./sandbox-testing/04-Mock-Provider ./safe-socket ./tele-remote ./universal-logger ./watchdog-agent ./web-interface
+          else
+            go work init ./config-server ./distributed-config ./flexible-logger ./microservice-toolbox ./notif-server ./sandbox-testing/02-Scenarios/go ./sandbox-testing/04-Mock-Provider ./safe-socket ./tele-remote ./universal-logger ./watchdog-agent
+          fi
 
       - name: Run Cross-Repo Go Parity Scenarios
+        env:
+          HAS_FLEET_TOKEN: ${{ secrets.FLEET_ACCESS_TOKEN != '' }}
         run: |
           cd workspace/sandbox-testing/02-Scenarios/go
           go test -v -run "TestScenario_PolyglotToolingParity|TestScenario_DynamicPortShiftingAndZeroHardcodedFallbacks|TestCrossRepoOpenMFELifecycleParity|TestPhase5HybridSecurity|TestPhase1Hardening"
-          cd ../private-go
-          go test -v -run "TestPhase5WebInterfaceSecurity|TestVolatileSecretCipherParity|TestPhase1WebInterfaceReverseProxyHardening"
+          if [ "$HAS_FLEET_TOKEN" = "true" ]; then
+            cd ../private-go
+            go test -v -run "TestPhase5WebInterfaceSecurity|TestVolatileSecretCipherParity|TestPhase1WebInterfaceReverseProxyHardening"
+          else
+            echo "SKIP: 02-Scenarios/private-go requires FLEET_ACCESS_TOKEN (private web-interface module unavailable in public/fork CI)."
+          fi
 
       - name: Run Cross-Repo Python Scenarios
         run: |
