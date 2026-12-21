@@ -1,5 +1,5 @@
 # [FLEET-ARCHITECT] Continuous Integration & Cross-Repo E2E Verification
-# Sync-ID: 2026-12-03-SANDBOX-001
+# Sync-ID: 2026-12-21-SANDBOX-002
 name: Fleet CI
 on:
   push:
@@ -22,7 +22,6 @@ jobs:
   live-fleet-scenarios:
     name: Cross-Repo Fleet Scenarios
     needs: fleet-ci
-    if: ${{ github.event_name == 'repository_dispatch' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     env:
       GOPRIVATE: 'github.com/Bastien-Antigravity/*'
@@ -31,7 +30,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25'
+          go-version: '1.25.8'
           cache: true
 
       - name: Set up Python
@@ -39,18 +38,54 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Checkout Multi-Repo Fleet Workspace (develop)
+      - name: Checkout Multi-Repo Fleet Workspace (Exact Trigger SHA + develop Baseline)
         env:
           GH_TOKEN: ${{ secrets.FLEET_ACCESS_TOKEN || secrets.GITHUB_TOKEN }}
+          TRIGGER_EVENT: ${{ github.event_name }}
+          TRIGGER_REPO: ${{ github.event.client_payload.repo }}
+          TRIGGER_SHA: ${{ github.event.client_payload.sha }}
+          SELF_SHA: ${{ github.sha }}
         run: |
           mkdir -p workspace && cd workspace
           for repo in docker-deployment sandbox-testing microservice-toolbox safe-socket distributed-config flexible-logger universal-logger notif-server config-server tele-remote watchdog-agent web-interface; do
-            echo "Cloning $repo..."
+            echo "Cloning $repo (develop baseline)..."
             git clone --depth 1 -b develop "https://x-access-token:${GH_TOKEN}@github.com/Bastien-Antigravity/${repo}.git" "$repo"
           done
           mkdir -p obsidian-brain
           git clone --depth 1 -b develop "https://x-access-token:${GH_TOKEN}@github.com/Bastien-Antigravity/squad-agent-brain.git" obsidian-brain/08-Squad-Agent
           git clone --depth 1 -b develop "https://x-access-token:${GH_TOKEN}@github.com/Bastien-Antigravity/obsidian-rag-mcp.git" obsidian-brain/09-RAG-Engine
+
+          if [ "$TRIGGER_EVENT" = "push" ] || [ "$TRIGGER_EVENT" = "pull_request" ]; then
+            echo "Pinning workspace/sandbox-testing to triggering commit ${SELF_SHA}..."
+            git -C sandbox-testing fetch --depth 1 origin "$SELF_SHA"
+            git -C sandbox-testing checkout FETCH_HEAD
+          elif [ "$TRIGGER_EVENT" = "repository_dispatch" ] && [ -n "$TRIGGER_REPO" ] && [ -n "$TRIGGER_SHA" ]; then
+            repo_short="${TRIGGER_REPO#Bastien-Antigravity/}"
+            case "$repo_short" in
+              squad-agent-brain) target_dir="obsidian-brain/08-Squad-Agent" ;;
+              obsidian-rag-mcp)  target_dir="obsidian-brain/09-RAG-Engine" ;;
+              *)                 target_dir="$repo_short" ;;
+            esac
+            if [ -d "$target_dir/.git" ]; then
+              echo "Pinning workspace/${target_dir} to exact dispatched SHA ${TRIGGER_SHA}..."
+              git -C "$target_dir" fetch --depth 1 origin "$TRIGGER_SHA"
+              git -C "$target_dir" checkout FETCH_HEAD
+              echo "Verified HEAD of ${target_dir}: $(git -C "$target_dir" rev-parse HEAD)"
+            else
+              echo "INFO: Dispatched repo '${TRIGGER_REPO}' is not cloned in cross-repo workspace; running develop baseline."
+            fi
+          fi
+
+          # Strip embedded token from local .git/config remotes before executing tests
+          find . -maxdepth 3 -name ".git" -type d | while IFS= read -r gdir; do
+            rdir=$(dirname "$gdir")
+            cur_url=$(git -C "$rdir" remote get-url origin 2>/dev/null || true)
+            if echo "$cur_url" | grep -q 'x-access-token:'; then
+              clean_url=$(echo "$cur_url" | sed -E 's#https://x-access-token:[^@]+@#https://#')
+              git -C "$rdir" remote set-url origin "$clean_url"
+            fi
+          done
+
           ln -s docker-deployment/modes/local/config/native.yaml standalone.yaml
           go work init ./config-server ./distributed-config ./flexible-logger ./microservice-toolbox ./notif-server ./sandbox-testing/02-Scenarios/go ./sandbox-testing/02-Scenarios/private-go ./sandbox-testing/04-Mock-Provider ./safe-socket ./tele-remote ./universal-logger ./watchdog-agent ./web-interface
 
@@ -61,8 +96,8 @@ jobs:
           cd ../private-go
           go test -v -run "TestPhase5WebInterfaceSecurity|TestVolatileSecretCipherParity|TestPhase1WebInterfaceReverseProxyHardening"
 
-      - name: Run Cross-Repo Python Scaffolding Scenario
+      - name: Run Cross-Repo Python Scenarios
         run: |
           python -m pip install --upgrade pip pytest pyyaml
           cd workspace/sandbox-testing
-          pytest -v 02-Scenarios/python/scaffolding_scenario_test.py
+          pytest -v 02-Scenarios/python/scaffolding_scenario_test.py 02-Scenarios/python/test_scenario_orchestrator.py

@@ -26,26 +26,31 @@ This repository follows a structured boundary system to ensure predictable navig
 
 ## 🚀 Quick Start
 
-### 1. List available scenarios
+### 1. Verify Standalone Go Scenarios Build
 ```bash
-make list
+make verify-standalone
 ```
 
-### 2. Run a specific scenario (Native Mode)
+### 2. Run Go Parity Scenarios
 ```bash
-make test-FEAT-000-hello-world
+make test
 ```
 
-### 3. Run all scenarios in Docker Mode
+### 3. Run Python Scenarios
 ```bash
-make test-all MODE=docker
+make test-python
+```
+
+### 4. Execute a YAML Scenario via the Orchestrator
+```bash
+python3 03-Orchestration/scenario_orchestrator.py 01-Specifications/FEAT-000-hello-world.yaml --mode native
 ```
 
 ## 🛠️ Adding New Tests
 
 1.  **Define the Specification**: Create a new `FEAT-XXX.yaml` in `01-Specifications/`.
 2.  **Implement the Logic**: Add the corresponding test code in `02-Scenarios/<language>/`.
-3.  **Validate**: Run your scenario using the `Makefile`.
+3.  **Validate**: Run `make test`, `make test-python`, or `python3 03-Orchestration/scenario_orchestrator.py <spec.yaml>`.
 
 ## 🛡️ Reliability Guarantees
 - **Atomic Cleanup**: The orchestrator ensures that all spawned processes and containers are terminated on failure or completion.
