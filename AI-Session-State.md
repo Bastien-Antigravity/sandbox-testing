@@ -20,3 +20,6 @@ Status: Active / Ready
 - **2026-12-07 (Dead-Code Pruning)**: Removed unused helper `contains` in `02-Scenarios/go/test_utils.go` (`staticcheck U1000` clean).
 
 - **2026-12-13 (SafeSocket RC Hardening Scenarios)**: Added `02-Scenarios/go/safe_socket_rc_hardening_test.go` verifying cross-repo `microservice-toolbox/conn_manager` + `wiretap` + `safe-socket` dual-mode `auto-hello` fail-closed TLS policy (`ErrTLSCredentialsRequired`, `ValidateTLSMode`, `PeerVerification`), `udp-reliable` ordered sliding-window delivery & terminal `ErrDeliveryFailed`, and SHM exclusive `StatusConnecting` ownership (`ErrShmBusy`) & monotonic session generation recovery.
+
+
+- **2026-12-22 (Hollow Test Elimination — Mission: `ECOSYSTEM-STABILIZATION-2026-12-22`)**: Added deterministic `sys.argv` assertion to `02-Scenarios/go/test_job.py` while preserving stdout lines, reducing fleet-wide `HOLLOW_TEST` advisories to `0`.
