@@ -20,6 +20,7 @@ DATA FLOW:
 """
 
 import ast
+import atexit
 import json
 import os
 import shutil
@@ -38,6 +39,30 @@ REPO_CONTROL_DIR = WORKSPACE_ROOT / "obsidian-brain" / "05-Fleet-Operation" / "0
 
 if str(SQUAD_AGENT_DIR) not in sys.path:
     sys.path.insert(0, str(SQUAD_AGENT_DIR))
+
+_NATIVE_YAML = DOCKER_DEPLOY_DIR / "modes" / "local" / "config" / "native.yaml"
+if not _NATIVE_YAML.is_file() and not os.environ.get("CONFIG_PATH"):
+    _CI_TMP_DIR = Path(tempfile.mkdtemp(prefix="sandbox_scaffold_ci_cfg_"))
+    atexit.register(shutil.rmtree, str(_CI_TMP_DIR), True)
+    _CI_CFG_FILE = _CI_TMP_DIR / "standalone.yaml"
+    _CI_CFG_FILE.write_text(
+        "common:\n  name: sandbox-ci\n  env: test\n"
+        "capabilities:\n"
+        "  config_server:\n    ip: 127.0.0.1\n    port: '3306'\n    grpc_port: '3307'\n    rest_port: '3308'\n"
+        "  log_server:\n    ip: 127.0.0.1\n    port: '9020'\n    grpc_port: '9021'\n"
+        "  nats:\n    ip: 127.0.0.1\n    port: '4222'\n"
+        "  timescale_db:\n    ip: 127.0.0.1\n    port: '5432'\n    dbname: obsidiandb\n    user: dbuser\n    password: dbuser\n"
+        "  web_interface:\n    ip: 127.0.0.1\n    port: '5000'\n    grpc_port: '8001'\n"
+        "  notif_server:\n    ip: 127.0.0.1\n    port: '1026'\n    grpc_port: '1027'\n    rest_port: '1029'\n"
+        "  tele_remote:\n    ip: 127.0.0.1\n    port: '1863'\n"
+        "  watchdog_agent:\n    ip: 127.0.0.1\n    port: '9090'\n    rest_port: '9095'\n"
+        "  rag_engine:\n    ip: 127.0.0.1\n    port: '8090'\n    grpc_port: '8091'\n    rest_port: '8093'\n"
+        "  squad_agent:\n    ip: 127.0.0.1\n    port: '8085'\n    grpc_port: '8087'\n",
+        encoding="utf-8",
+    )
+    os.environ["CONFIG_PATH"] = str(_CI_CFG_FILE)
+    os.environ.setdefault("LOG_DIR", str(_CI_TMP_DIR / "logs"))
+    os.environ.setdefault("APP_LOGGER_PROFILE", "minimal")
 
 from src.lifecycle.scaffold_microservice import (
     generate_go_scaffold,
