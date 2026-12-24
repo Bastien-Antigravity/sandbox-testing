@@ -4,14 +4,14 @@ go 1.25.8
 
 require (
 	capnproto.org/go/capnp/v3 v3.1.0-alpha.2
-	github.com/Bastien-Antigravity/config-server v0.0.2-0.20261222185651-efe11da5fd22
-	github.com/Bastien-Antigravity/distributed-config v0.0.2-0.20261220205633-fe9d40f37a24
-	github.com/Bastien-Antigravity/flexible-logger v0.0.2-0.20261222185519-6d2067220500
-	github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261222185539-2dbdea91e17d
-	github.com/Bastien-Antigravity/notif-server v0.0.2-0.20261222185716-7813ae0d4518
-	github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261220140017-d3c537d7b719
-	github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261222185606-18f8cfb58916
-	github.com/Bastien-Antigravity/watchdog-agent v0.0.2-0.20261222185737-77bcc4ed6058
+	github.com/Bastien-Antigravity/config-server v0.0.2-0.20261224194049-017d9356206f
+	github.com/Bastien-Antigravity/distributed-config v0.0.2-0.20261224193227-247813150c19
+	github.com/Bastien-Antigravity/flexible-logger v0.0.2-0.20261224193314-b1785f49650c
+	github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261224193603-efda2c79a515
+	github.com/Bastien-Antigravity/notif-server v0.0.2-0.20261224175232-48756e42aa3f
+	github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261224174116-7d046a801d51
+	github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261224193707-7ddfb40ecaef
+	github.com/Bastien-Antigravity/watchdog-agent v0.0.2-0.20261224194413-a2e152cac7d7
 	github.com/lib/pq v1.11.2
 	github.com/nats-io/nats.go v1.52.0
 	github.com/stretchr/testify v1.11.1
