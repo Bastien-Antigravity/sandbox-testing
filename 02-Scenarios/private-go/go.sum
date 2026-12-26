@@ -10,8 +10,8 @@ github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261224174116-7d046a801d51 
 github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261224174116-7d046a801d51/go.mod h1:vcz4NwO7YTF1uGea+FYbL1BP+45Ah+FnapZvhpdl1vI=
 github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261226054140-ec28e9f8eae6 h1:m5N055Py7aGmZyTmQyXVxlJPdiW06wmjkascPzVq6To=
 github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261226054140-ec28e9f8eae6/go.mod h1:QWrzjNOz+BBxP7suiYi32abaz2ZvBp25fVC+1tULWoE=
-github.com/Bastien-Antigravity/web-interface v0.0.2-0.20261226054752-01e5713b2026 h1:kxum28ngVaqaCX19Cdj9ERj3+x5oUGqsBR48RmZpTeA=
-github.com/Bastien-Antigravity/web-interface v0.0.2-0.20261226054752-01e5713b2026/go.mod h1:F9w6wrif9QOHyhdPFw/xyXWS1TcjUhziIRHwWjO6KDQ=
+github.com/Bastien-Antigravity/web-interface v0.0.2-0.20261226060103-c7b05d5f4b0e h1:750GhtIqqoynd72wYpVx61Yg7pgKKRDUZ8wfkMLGysU=
+github.com/Bastien-Antigravity/web-interface v0.0.2-0.20261226060103-c7b05d5f4b0e/go.mod h1:F9w6wrif9QOHyhdPFw/xyXWS1TcjUhziIRHwWjO6KDQ=
 github.com/alexedwards/scs/v2 v2.9.0 h1:xa05mVpwTBm1iLeTMNFfAWpKUm4fXAW7CeAViqBVS90=
 github.com/alexedwards/scs/v2 v2.9.0/go.mod h1:ToaROZxyKukJKT/xLcVQAChi5k6+Pn1Gvmdl7h3RRj8=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
