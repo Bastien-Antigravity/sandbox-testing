@@ -7,7 +7,7 @@ require (
 	github.com/Bastien-Antigravity/flexible-logger v0.0.2-0.20261226053927-955f1aa0eccc
 	github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261226054102-fc93eced85e6
 	github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261226054140-ec28e9f8eae6
-	github.com/Bastien-Antigravity/web-interface v0.0.2-0.20261226060103-c7b05d5f4b0e
+	github.com/Bastien-Antigravity/web-interface v0.0.2-0.20261226061020-1bef657533aa
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/stretchr/testify v1.11.1
 )
