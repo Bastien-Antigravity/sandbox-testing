@@ -3,6 +3,7 @@ package scenarios
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -10,6 +11,8 @@ import (
 	distconf_loader "github.com/Bastien-Antigravity/distributed-config/src/loader"
 	"github.com/Bastien-Antigravity/distributed-config/src/secret"
 	distconf_utils "github.com/Bastien-Antigravity/distributed-config/src/utils"
+	toolbox_messaging "github.com/Bastien-Antigravity/microservice-toolbox/go/pkg/messaging"
+	watchdog_shipper "github.com/Bastien-Antigravity/watchdog-agent/src/shipper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -42,12 +45,14 @@ func TestScenario_DockerServiceSlicesIntegrity(t *testing.T) {
 	expectedSlices := map[string]struct {
 		serviceKey string
 	}{
-		"config-server.yaml": {serviceKey: "config_server"},
-		"tele-remote.yaml":   {serviceKey: "tele_remote"},
-		"notif-server.yaml":  {serviceKey: "notif_server"},
-		"web-interface.yaml": {serviceKey: "web_interface"},
-		"rag-engine.yaml":    {serviceKey: "rag_engine"},
-		"log-server.yaml":    {serviceKey: "log_server"},
+		"config-server.yaml":  {serviceKey: "config_server"},
+		"tele-remote.yaml":    {serviceKey: "tele_remote"},
+		"notif-server.yaml":   {serviceKey: "notif_server"},
+		"web-interface.yaml":  {serviceKey: "web_interface"},
+		"rag-engine.yaml":     {serviceKey: "rag_engine"},
+		"log-server.yaml":     {serviceKey: "log_server"},
+		"squad-agent.yaml":    {serviceKey: "squad_agent"},
+		"watchdog-agent.yaml": {serviceKey: "watchdog_agent"},
 	}
 
 	for filename, meta := range expectedSlices {
@@ -276,4 +281,65 @@ func TestScenario_DockerCrossPlatformKeyFallback(t *testing.T) {
 	decVal, err := secret.Decrypt(encVal)
 	require.NoError(t, err)
 	assert.Equal(t, testSecret, decVal, "Decrypted secret must match original using external key")
+}
+
+// TestScenario_DockerSlicesTypedStructUnmarshal validates that every Docker mode YAML
+// slice unmarshals cleanly into typed Go capability structs (NatsConfig, TimescaleDBCap,
+// WatchdogErrorDBCap, and tele_remote string-typed burst_limit).
+func TestScenario_DockerSlicesTypedStructUnmarshal(t *testing.T) {
+	deployDir := resolveDockerDeploymentDir(t)
+	servicesDir := filepath.Join(deployDir, "modes", "docker", "config", "services")
+
+	loadSlice := func(t *testing.T, name string) *distconf_core.Config {
+		t.Helper()
+		cfg := distconf_core.NewDefaultConfig()
+		cfg.Logger = distconf_utils.EnsureSafeLogger(nil)
+		err := distconf_loader.LoadConfigFromFile(cfg, filepath.Join(servicesDir, name))
+		require.NoError(t, err, "LoadConfigFromFile failed for %s", name)
+		return cfg
+	}
+
+	t.Run("TeleRemoteBurstLimitStringParsesCleanly", func(t *testing.T) {
+		cfg := loadSlice(t, "tele-remote.yaml")
+		capMap, ok := cfg.LookupCapabilityMap("tele_remote")
+		require.True(t, ok, "tele-remote.yaml must expose capabilities.tele_remote")
+		rawBurst, exists := capMap["burst_limit"]
+		require.True(t, exists, "tele-remote.yaml must define burst_limit")
+		burstStr, isStr := rawBurst.(string)
+		require.True(t, isStr, "distributed-config ProcessNode normalizes scalar burst_limit to string")
+		parsed, err := strconv.Atoi(strings.TrimSpace(burstStr))
+		require.NoError(t, err, "tele-remote.yaml burst_limit must parse as positive int")
+		assert.Greater(t, parsed, 0)
+	})
+
+	t.Run("WatchdogAndTimescaleCapsUnmarshal", func(t *testing.T) {
+		cfg := loadSlice(t, "watchdog-agent.yaml")
+		var tsCap watchdog_shipper.TimescaleDBCap
+		require.NoError(t, cfg.GetCapability("timescale_db", &tsCap))
+		assert.NotEmpty(t, tsCap.IP)
+		assert.NotEmpty(t, tsCap.Port)
+
+		var wdCap watchdog_shipper.WatchdogErrorDBCap
+		require.NoError(t, cfg.GetCapability("watchdog_agent", &wdCap))
+		assert.NotEmpty(t, wdCap.DBName)
+		assert.NotEmpty(t, wdCap.BrainID)
+	})
+
+	t.Run("NatsConfigUnmarshalsAcrossAllSlices", func(t *testing.T) {
+		for _, slice := range []string{
+			"config-server.yaml",
+			"log-server.yaml",
+			"notif-server.yaml",
+			"tele-remote.yaml",
+			"web-interface.yaml",
+			"rag-engine.yaml",
+			"squad-agent.yaml",
+			"watchdog-agent.yaml",
+		} {
+			cfg := loadSlice(t, slice)
+			var natsCfg toolbox_messaging.NatsConfig
+			require.NoError(t, cfg.GetCapability("nats", &natsCfg), "NatsConfig unmarshal failed for %s", slice)
+			assert.NotEmpty(t, natsCfg.Servers, "NatsConfig.Servers must resolve for %s", slice)
+		}
+	})
 }
