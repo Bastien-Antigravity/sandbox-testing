@@ -17,6 +17,7 @@ services:
       - "5432:5432"
     volumes:
       - sandbox_pgdata:/var/lib/postgresql/data
+      - ./init-sandbox-db.sql:/docker-entrypoint-initdb.d/01-init-sandbox-db.sql:ro
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U dbuser -d maindb" ]
       interval: 30s

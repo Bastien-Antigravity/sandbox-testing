@@ -36,6 +36,7 @@ capabilities:
         rest_port: ${RG_REST_PORT:8093}
     timescale_db:
         db_name: ${TS_DBNAME:maindb}
+        test_db_name: ${TEST_DBNAME:testdb}
         ip: ${TS_IP:127.0.0.2}
         password: ${TS_PASSWORD}
         port: ${TS_PORT:5432}

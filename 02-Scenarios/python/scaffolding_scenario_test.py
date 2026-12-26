@@ -51,7 +51,7 @@ if not _NATIVE_YAML.is_file() and not os.environ.get("CONFIG_PATH"):
         "  config_server:\n    ip: 127.0.0.1\n    port: '3306'\n    grpc_port: '3307'\n    rest_port: '3308'\n"
         "  log_server:\n    ip: 127.0.0.1\n    port: '9020'\n    grpc_port: '9021'\n"
         "  nats:\n    ip: 127.0.0.1\n    port: '4222'\n"
-        "  timescale_db:\n    ip: 127.0.0.1\n    port: '5432'\n    dbname: obsidiandb\n    user: dbuser\n    password: dbuser\n"
+        "  timescale_db:\n    ip: 127.0.0.1\n    port: '5432'\n    dbname: obsidiandb\n    test_db_name: testdb\n    user: dbuser\n    password: dbuser\n"
         "  web_interface:\n    ip: 127.0.0.1\n    port: '5000'\n    grpc_port: '8001'\n"
         "  notif_server:\n    ip: 127.0.0.1\n    port: '1026'\n    grpc_port: '1027'\n    rest_port: '1029'\n"
         "  tele_remote:\n    ip: 127.0.0.1\n    port: '1863'\n"
