@@ -12,7 +12,7 @@ require (
 	github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261224174116-7d046a801d51
 	github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261226054140-ec28e9f8eae6
 	github.com/Bastien-Antigravity/watchdog-agent v0.0.2-0.20261226054715-3ecead865dbf
-	github.com/lib/pq v1.11.2
+	github.com/lib/pq v1.12.3
 	github.com/nats-io/nats.go v1.52.0
 	github.com/stretchr/testify v1.11.1
 	google.golang.org/protobuf v1.36.11
