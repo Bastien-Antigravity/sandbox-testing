@@ -1,5 +1,5 @@
-github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261228181230-77c5376e91de h1:/pGm3NH5fOY6taJ+E5GiejUb+KsNDduVXXUs42OjVh0=
-github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261228181230-77c5376e91de/go.mod h1:ZEEc1GgvD51VQzHqmPVlMv/yuZJ8g3hW8DeU2MIIKAs=
+github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261229082710-5441055d5374 h1:yqWvouEaWqeGLiNOsq24EkMEQrClFULaneV0mrq1pBQ=
+github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261229082710-5441055d5374/go.mod h1:PMM4L5G4VR/QzTvfTnw35URTM5e6y/Hu16i/xZqAS5U=
 github.com/gorilla/websocket v1.5.3 h1:saDtZ6Pbx/0u+bgYQ3q96pZgCzfhKXGPqt7kZ72aNNg=
 github.com/gorilla/websocket v1.5.3/go.mod h1:YR8l580nyteQvAITg2hZ9XVh4b55+EU/adAjf1fMHhE=
 github.com/klauspost/compress v1.18.5 h1:/h1gH5Ce+VWNLSWqPzOVn6XBO+vJbCNGvjoaGBFW2IE=

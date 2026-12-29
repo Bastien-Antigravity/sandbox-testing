@@ -138,7 +138,7 @@ class TestScaffoldingScenario(unittest.TestCase):
             self.assertNotIn("git clone -b develop", dockerfile)
             self.assertIn("LABEL org.opencontainers.image.source=", dockerfile)
             if s_lang == "go":
-                self.assertIn("FROM golang:1.25-alpine AS builder", dockerfile)
+                self.assertIn("FROM golang:1.26-alpine AS builder", dockerfile)
                 self.assertIn("FROM alpine:3.20", dockerfile)
                 self.assertIn('GOPRIVATE="github.com/Bastien-Antigravity/*"', dockerfile)
                 self.assertIn("GOWORK=off", dockerfile)
@@ -150,7 +150,7 @@ class TestScaffoldingScenario(unittest.TestCase):
                 self.assertIn("libdistconf.so", dockerfile)
                 self.assertIn("fleet-ffi.lock", dockerfile)
             else:
-                self.assertIn("FROM golang:1.25-alpine AS go-builder", dockerfile)
+                self.assertIn("FROM golang:1.26-alpine AS go-builder", dockerfile)
                 self.assertIn("FROM python:3.12-alpine", dockerfile)
                 self.assertIn("libunilog.so", dockerfile)
                 self.assertIn("fleet-ffi.lock", dockerfile)
