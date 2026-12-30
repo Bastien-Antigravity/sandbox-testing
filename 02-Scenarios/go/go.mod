@@ -6,11 +6,11 @@ require (
 	capnproto.org/go/capnp/v3 v3.1.0-alpha.2
 	github.com/Bastien-Antigravity/config-server v0.0.2-0.20261230182255-f9bdcf522b88
 	github.com/Bastien-Antigravity/distributed-config v0.0.2-0.20261229081609-6b8a44b53b76
-	github.com/Bastien-Antigravity/flexible-logger v0.0.2-0.20261230181834-3a1c3ce78c00
-	github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261230181943-db06062701f6
+	github.com/Bastien-Antigravity/flexible-logger v0.0.2-0.20261230185856-786078500a95
+	github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261230190012-63da3ced817a
 	github.com/Bastien-Antigravity/notif-server v0.0.2-0.20261230182437-f2c766c39500
 	github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261229081329-9128ccc48bf3
-	github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261230182017-223e83b91049
+	github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261230212837-ddabdc26fc1c
 	github.com/Bastien-Antigravity/watchdog-agent v0.0.2-0.20261230182527-8d07060970f7
 	github.com/lib/pq v1.11.2
 	github.com/nats-io/nats.go v1.52.0
