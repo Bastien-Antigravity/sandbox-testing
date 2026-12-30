@@ -50,10 +50,12 @@ import (
 	"github.com/Bastien-Antigravity/microservice-toolbox/go/pkg/conn_manager"
 	toolbox_lifecycle "github.com/Bastien-Antigravity/microservice-toolbox/go/pkg/lifecycle"
 	toolbox_logger "github.com/Bastien-Antigravity/microservice-toolbox/go/pkg/logger"
+	toolbox_network "github.com/Bastien-Antigravity/microservice-toolbox/go/pkg/network"
 	toolbox_notif "github.com/Bastien-Antigravity/microservice-toolbox/go/pkg/notification"
 	capnp_logger "github.com/Bastien-Antigravity/microservice-toolbox/go/pkg/schemas/logger"
 	toolbox_spec "github.com/Bastien-Antigravity/microservice-toolbox/go/pkg/spec"
 	toolbox_tele "github.com/Bastien-Antigravity/microservice-toolbox/go/pkg/teleremote"
+	toolbox_wiretap "github.com/Bastien-Antigravity/microservice-toolbox/go/pkg/wiretap"
 	safesocket "github.com/Bastien-Antigravity/safe-socket"
 	unilog_interfaces "github.com/Bastien-Antigravity/universal-logger/src/interfaces"
 )
@@ -170,6 +172,9 @@ capabilities:
   echo_peer:
     ip: "%s"
     port: "%s"
+local:
+  wiretap_enabled: "false"
+  wiretap_startup_window_ms: "not-a-number"
 `, hubHost, hubPort, echoHost, echoPort)
 	require.NoError(t, os.WriteFile(yamlPath, []byte(yamlBody), 0600))
 	t.Setenv("CONFIG_PATH", yamlPath)
@@ -203,7 +208,41 @@ capabilities:
 	notifCli := toolbox_notif.NewClientWithTarget("127.0.0.1:19999", flexLog)
 	require.NotNil(t, notifCli)
 
-	teleCli := toolbox_tele.NewTeleClient("dropin-toolbox-svc", "127.0.0.1", 19998, flexLog)
+	// WireTap drop-in logger injection (malformed startup window emits WARNING via flexLog)
+	toolbox_wiretap.Reset()
+	toolbox_wiretap.Shutdown()
+	toolbox_wiretap.ConfigureFromConfigWithLogger("dropin-toolbox-svc", ac, flexLog)
+
+	// Network gRPCServer drop-in logger injection (Start/Stop emits INFO via flexLog)
+	grpcSrv := toolbox_network.NewGRPCServerWithLogger("127.0.0.1:0", flexLog)
+	grpcDone := make(chan struct{})
+	go func() {
+		defer close(grpcDone)
+		_ = grpcSrv.Start()
+	}()
+	grpcDeadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(grpcDeadline) {
+		found := false
+		for _, e := range sink.snapshot() {
+			if strings.Contains(e.Message, "GRPC Server listening") {
+				found = true
+				break
+			}
+		}
+		if found {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	// TeleClient drop-in logger injection against closed ephemeral port (verifies throttled reconnect)
+	closedLn, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	closedPort := closedLn.Addr().(*net.TCPAddr).Port
+	_ = closedLn.Close()
+	teleCli := toolbox_tele.NewTeleClient("dropin-toolbox-svc", "127.0.0.1", closedPort, flexLog)
+	teleCli.Start()
+	time.Sleep(120 * time.Millisecond)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -224,6 +263,12 @@ capabilities:
 	require.NoError(t, mc.Close())
 	require.NoError(t, notifCli.Close())
 	teleCli.Close()
+	grpcSrv.Stop()
+	<-grpcDone
+	toolbox_wiretap.Shutdown()
+	toolbox_wiretap.SetEnabled(false)
+	toolbox_wiretap.SetLogger(nil)
+	toolbox_wiretap.Reset()
 	lm.ExecuteCleanups()
 	require.True(t, hookRan.Load())
 	require.NoError(t, ac.Close())
@@ -234,15 +279,22 @@ capabilities:
 	require.NotEmpty(t, entries)
 
 	var (
-		sawConnLogon  bool
-		sawConnLogout bool
-		sawSpecReg    bool
-		sawLifecycle  bool
-		sawPostAlive  bool
+		sawConnLogon   bool
+		sawConnLogout  bool
+		sawSpecReg     bool
+		sawLifecycle   bool
+		sawWireTapWarn bool
+		sawGRPCStart   bool
+		sawGRPCStop    bool
+		sawTeleConnect bool
+		teleWarnCount  int
+		sawPostAlive   bool
 	)
 	for _, e := range entries {
 		// Caller metadata invariant: every captured LogEntry must carry real caller file/line/func
+		// and never a toolbox logger wrapper shim frame.
 		require.NotEmpty(t, e.Filename, "missing Filename for message %q", e.Message)
+		require.NotEqual(t, "logger.go", filepath.Base(e.Filename), "wrapper shim frame leaked into caller Filename for %q", e.Message)
 		require.NotEmpty(t, e.LineNumber, "missing LineNumber for message %q", e.Message)
 		require.NotEqual(t, "0", e.LineNumber, "zero LineNumber for message %q", e.Message)
 		require.NotEmpty(t, e.FunctionName, "missing FunctionName for message %q", e.Message)
@@ -259,6 +311,21 @@ capabilities:
 		if strings.Contains(e.Message, "dropin-hook") {
 			sawLifecycle = true
 		}
+		if e.Level == flex_models.LevelWarning && strings.Contains(e.Message, "wiretap_startup_window_ms") {
+			sawWireTapWarn = true
+		}
+		if e.Level == flex_models.LevelInfo && strings.Contains(e.Message, "GRPC Server listening") {
+			sawGRPCStart = true
+		}
+		if e.Level == flex_models.LevelInfo && strings.Contains(e.Message, "Stopping GRPC Server") {
+			sawGRPCStop = true
+		}
+		if e.Level == flex_models.LevelInfo && strings.Contains(e.Message, "TeleClient connecting to") {
+			sawTeleConnect = true
+		}
+		if e.Level == flex_models.LevelWarning && strings.Contains(e.Message, "TeleClient") {
+			teleWarnCount++
+		}
 		if strings.Contains(e.Message, "post-toolbox-shutdown-flex-alive") {
 			sawPostAlive = true
 		}
@@ -268,6 +335,11 @@ capabilities:
 	require.True(t, sawConnLogout, "expected LOGOUT entry from conn_manager")
 	require.True(t, sawSpecReg, "expected INFO entry from spec.PublishSync")
 	require.True(t, sawLifecycle, "expected lifecycle shutdown log entry")
+	require.True(t, sawWireTapWarn, "expected WARNING entry from wiretap.ConfigureFromConfigWithLogger")
+	require.True(t, sawGRPCStart, "expected INFO entry from network.GRPCServer.Start")
+	require.True(t, sawGRPCStop, "expected INFO entry from network.GRPCServer.Stop")
+	require.True(t, sawTeleConnect, "expected INFO entry from teleremote.TeleClient.Start")
+	require.LessOrEqual(t, teleWarnCount, 1, "expected 30s-throttled TeleClient reconnect warnings without log storm")
 	require.True(t, sawPostAlive, "caller-owned flexible-logger must remain alive after all toolbox modules close")
 }
 
