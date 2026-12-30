@@ -8,10 +8,10 @@ github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261230171355-72f0
 github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261230171355-72f0c80aac0f/go.mod h1:1NjD7o2SQSAyYbp8TNFmAJgEhf5p6lm2maoAizMRAPA=
 github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261229081329-9128ccc48bf3 h1:3T6ZwQrugMaGLRWOX9GFcve5k4U8hb5WBVsfU0weCgM=
 github.com/Bastien-Antigravity/safe-socket v0.0.2-0.20261229081329-9128ccc48bf3/go.mod h1:DwZEzEjmsEpAHX47YyNwCQscDhMDANpMQudSUAV/j1Y=
-github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261229125856-6675d86c0089 h1:VQgXkjBfgdCodhXpm3Ry8ZsS64FT1lGzR3rg2emW9uY=
-github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261229125856-6675d86c0089/go.mod h1:HU5NAikLIAgTdSPn+L0jInfwQ5pK0lRGmwwiRhd6VqU=
-github.com/Bastien-Antigravity/web-interface v0.0.2-0.20261230172035-3519929cc5d7 h1:+HyE+lNb89TBMLFQjk0oIgSV/ls8+59FH6OfMHNfpWs=
-github.com/Bastien-Antigravity/web-interface v0.0.2-0.20261230172035-3519929cc5d7/go.mod h1:J84J2iE/RlKE9JMxY/DOP4Xn98OkDUVsT2zluO0DEgI=
+github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261230180715-d3b350ab5d46 h1:qdanxCAavT12YMIwoMxhvzum8UR5PA3KOdF0GT7LH+8=
+github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261230180715-d3b350ab5d46/go.mod h1:BA49Papcf5rmtFqb5jp7NkM7yFuhIE/AZ+FxYe56VXg=
+github.com/Bastien-Antigravity/web-interface v0.0.2-0.20261230181207-f287927d05ca h1:Dhoq2pdQ++ILutnHZAjlZ/ptvoPxSjGpnR+5RPNlX88=
+github.com/Bastien-Antigravity/web-interface v0.0.2-0.20261230181207-f287927d05ca/go.mod h1:BFJ+lK3lHwComa6iE6vLPB5iuLbst8F20jItkWrc1oY=
 github.com/alexedwards/scs/v2 v2.9.0 h1:xa05mVpwTBm1iLeTMNFfAWpKUm4fXAW7CeAViqBVS90=
 github.com/alexedwards/scs/v2 v2.9.0/go.mod h1:ToaROZxyKukJKT/xLcVQAChi5k6+Pn1Gvmdl7h3RRj8=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
