@@ -21,7 +21,6 @@ KEY PARAMETERS:
 
 from asyncio import run as asyncioRun, sleep as asyncioSleep
 from os import environ as osEnviron
-from os.path import exists as osPathExists
 from pathlib import Path as pathPath
 from shutil import rmtree as shutilRmtree
 from sys import path as sysPath, exit as sysExit
@@ -45,8 +44,7 @@ for path in (TOOLBOX_DIR, SQUAD_AGENT_DIR, SQUAD_AGENT_DIR / "src"):
     sysPath.insert(0, path_str)
 
 from microservice_toolbox.logger import ensure_safe_logger
-from src.interfaces import DualSquadEventBus, LocalEventBus
-from src.lib.memory import ShortTermMemory, DualLayerMemoryStore
+from src.interfaces import DualSquadEventBus
 from src.agents.orchestrator import OrchestratorAgent
 from src.agents.developer import DeveloperAgent
 from src.agents.qa import QAAgent
@@ -72,6 +70,7 @@ def run_scenario_tests() -> bool:
 
     # Mock dynamic AppConfig
     class MockConfig:
+        common = {"name": root_brain_id}
         data = {
             "capabilities": {
                 "squad_agent": {
@@ -201,9 +200,6 @@ def run_scenario_tests() -> bool:
             blocked_res = await developer.execute_tool("execute_shell_command", {"command": "rm -rf /tmp/data"})
             assert "blocked for safety" in blocked_res, f"Shell blocklist failed: {blocked_res}"
 
-            # Test 3: Safe Workspace File Write
-            safe_rel_path = "08-Squad-Agent/tests/sandbox_generated.txt"
-            # Use temporary directory for write test
             return traversal_res, blocked_res
 
         t_res, b_res = asyncioRun(test_tool_guardrails())
@@ -318,6 +314,14 @@ def run_scenario_tests() -> bool:
         shutilRmtree(sandbox_temp_dir, ignore_errors=True)
         osEnviron.pop("TARGET_BRAIN_ID", None)
         osEnviron.pop("ROOT_BRAIN_ID", None)
+
+
+# -----------------------------------------------------------------------------------------------
+
+
+def test_squad_agent_multi_brain_full_lifecycle() -> None:
+    """Pytest entrypoint for the 7-stage Squad Agent multi-brain lifecycle scenario."""
+    assert run_scenario_tests() is True
 
 
 if __name__ == "__main__":
