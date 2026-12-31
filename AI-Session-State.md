@@ -23,3 +23,4 @@ Status: Active / Ready
 
 
 - **2026-12-22 (Hollow Test Elimination — Mission: `ECOSYSTEM-STABILIZATION-2026-12-22`)**: Added deterministic `sys.argv` assertion to `02-Scenarios/go/test_job.py` while preserving stdout lines, reducing fleet-wide `HOLLOW_TEST` advisories to `0`.
+- **2026-12-30 (RC2 Drop-In Logger Coverage & Cross-Repo Python `.venv` CI — Mission: `TOOLBOX-RC2-HARDENING-2026-12-30`)**: Extended `02-Scenarios/go/microservice_toolbox_logger_dropin_test.go` (`wiretap`, `network.GRPCServer`, `teleremote`), wired `TestMicroserviceToolboxLoggerDropIn` and `08-Squad-Agent` `.venv` + CGO FFI provisioning into `.github/workflows/ci.yml`, and replaced retired `APP_LOGGER_PROFILE` with `LOGGER_PROFILE` in `02-Scenarios/python/scaffolding_scenario_test.py`.

@@ -1,5 +1,5 @@
 # [FLEET-ARCHITECT] Continuous Integration & Cross-Repo E2E Verification
-# Sync-ID: 2026-12-21-SANDBOX-003
+# Sync-ID: 2026-12-30-SANDBOX-004
 name: Fleet CI
 on:
   push:
@@ -113,7 +113,7 @@ jobs:
           HAS_FLEET_TOKEN: ${{ secrets.FLEET_ACCESS_TOKEN != '' }}
         run: |
           cd workspace/sandbox-testing/02-Scenarios/go
-          go test -v -run "TestScenario_PolyglotToolingParity|TestScenario_DynamicPortShiftingAndZeroHardcodedFallbacks|TestCrossRepoOpenMFELifecycleParity|TestPhase5HybridSecurity|TestPhase1Hardening"
+          go test -v -run "TestScenario_PolyglotToolingParity|TestScenario_DynamicPortShiftingAndZeroHardcodedFallbacks|TestCrossRepoOpenMFELifecycleParity|TestMicroserviceToolboxLoggerDropIn|TestFlexibleLoggerDropIn|TestUniversalLoggerDropIn|TestPhase5HybridSecurity|TestPhase1Hardening"
           if [ "$HAS_FLEET_TOKEN" = "true" ]; then
             cd ../private-go
             go test -v -run "TestPhase5WebInterfaceSecurity|TestVolatileSecretCipherParity|TestPhase1WebInterfaceReverseProxyHardening"
@@ -123,6 +123,10 @@ jobs:
 
       - name: Run Cross-Repo Python Scenarios
         run: |
-          python -m pip install --upgrade pip pytest pyyaml
+          make -C workspace/safe-socket build-lib
+          mkdir -p "$HOME/.bastien/lib"
+          cp -f workspace/safe-socket/safesock/libsafesocket/libsafesocket.* "$HOME/.bastien/lib/" 2>/dev/null || true
+          make -C workspace/obsidian-brain/08-Squad-Agent setup
+          export LD_LIBRARY_PATH="$HOME/.bastien/lib:${LD_LIBRARY_PATH:-}"
           cd workspace/sandbox-testing
-          pytest -v 02-Scenarios/python/scaffolding_scenario_test.py 02-Scenarios/python/test_scenario_orchestrator.py
+          ../obsidian-brain/08-Squad-Agent/.venv/bin/python -m pytest -v 02-Scenarios/python/scaffolding_scenario_test.py 02-Scenarios/python/test_scenario_orchestrator.py

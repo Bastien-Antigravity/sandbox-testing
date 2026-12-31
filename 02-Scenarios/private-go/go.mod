@@ -4,10 +4,10 @@ go 1.26.12
 
 require (
 	github.com/Bastien-Antigravity/distributed-config v0.0.2-0.20261229081609-6b8a44b53b76
-	github.com/Bastien-Antigravity/flexible-logger v0.0.2-0.20261230181834-3a1c3ce78c00
-	github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261230181943-db06062701f6
-	github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261230182017-223e83b91049
-	github.com/Bastien-Antigravity/web-interface v0.0.2-0.20261230182604-1a9b998fb393
+	github.com/Bastien-Antigravity/flexible-logger v0.0.2-0.20261231091552-79c1072fa5e4
+	github.com/Bastien-Antigravity/microservice-toolbox v0.0.2-0.20261231091750-7e79c5a8b3b7
+	github.com/Bastien-Antigravity/universal-logger v0.0.2-0.20261231091835-6e534880864c
+	github.com/Bastien-Antigravity/web-interface v0.0.2-0.20261231092451-418d0bf6cc2f
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/stretchr/testify v1.11.1
 )

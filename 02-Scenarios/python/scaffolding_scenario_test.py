@@ -62,7 +62,7 @@ if not _NATIVE_YAML.is_file() and not os.environ.get("CONFIG_PATH"):
     )
     os.environ["CONFIG_PATH"] = str(_CI_CFG_FILE)
     os.environ.setdefault("LOG_DIR", str(_CI_TMP_DIR / "logs"))
-    os.environ.setdefault("APP_LOGGER_PROFILE", "minimal")
+    os.environ.setdefault("LOGGER_PROFILE", "minimal")
 
 from src.lifecycle.scaffold_microservice import (
     generate_go_scaffold,
